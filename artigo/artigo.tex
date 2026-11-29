@@ -1,0 +1,564 @@
+\documentclass[12pt,a4paper]{article}
+
+% ------------------------------------------------------------------ pacotes
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[round,authoryear]{natbib}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{indentfirst}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\emergencystretch=1.5em
+
+% as figuras ficam na pasta "figuras" (um nível acima ou na mesma pasta)
+\graphicspath{{../figuras/}{figuras/}}
+
+\lstset{
+  language=C,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{blue!60!black}\bfseries,
+  commentstyle=\color{gray}\itshape,
+  numbers=left, numberstyle=\tiny\color{gray},
+  frame=single, breaklines=true, columns=fullflexible,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+           {ã}{{\~a}}1 {Í}{{\'I}}1 {Á}{{\'A}}1 {É}{{\'E}}1 {Ç}{{\c{C}}}1 {Ã}{{\~A}}1 {õ}{{\~o}}1 {ç}{{\c{c}}}1 {ê}{{\^e}}1 {â}{{\^a}}1
+}
+
+\newcommand{\E}{\mathrm{E}}
+
+% ------------------------------------------------------------------ título
+\title{\textbf{Simulação de filas M/M/$c$ por eventos discretos:
+validação, efeito da ocupação e dimensionamento de servidores}}
+
+\author{
+  Flávia Marcella Gonçalves Moreira \and Larissa Rodrigues de Ávila\\[4pt]
+  \small Bacharelado em Ciência da Computação -- Universidade Federal de Alfenas
+}
+
+\begin{document}
+\maketitle
+
+% ================================================================== RESUMO
+\begin{abstract}
+\noindent
+Este trabalho apresenta a adaptação de um simulador de eventos discretos, originalmente escrito em C para a fila M/M/1, para o modelo M/M/$c$, em que $c$ servidores idênticos atendem uma única fila. A principal mudança foi trocar o único horário de saída por um vetor com um horário por servidor, usando o valor infinito para indicar servidor ocioso. O simulador foi avaliado em seis experimentos, com replicações independentes e intervalos de confiança de 95\%: validação contra a fórmula de Erlang C, efeito da ocupação, comparação entre formas de organizar a mesma capacidade (economia de escala), dimensionamento do número de servidores, convergência em relação ao tempo de simulação e distribuição do número de clientes no sistema. Os resultados simulados concordaram com a teoria em 59 das 60 combinações testadas, com erro relativo abaixo de 1\% para $\E[N]$ e $\E[W]$. A Lei de Little foi satisfeita em todas as execuções. Os experimentos também mostraram que o tempo de espera cresce de forma explosiva quando a ocupação se aproxima de 1, que uma fila única com vários servidores é muito mais eficiente do que filas separadas e que simulações curtas com alta ocupação subestimam bastante as métricas, por causa do período transitório inicial.
+
+\vspace{0.5em}
+\noindent\textbf{Palavras-chave:} teoria das filas; M/M/$c$; simulação de eventos discretos; Lei de Little; Erlang C.
+\end{abstract}
+
+\renewcommand{\abstractname}{Abstract}
+\begin{abstract}
+\noindent
+This paper describes how a discrete-event simulator, originally written in C for the M/M/1 queue, was adapted to the M/M/$c$ model, in which $c$ identical servers attend a single queue. The key change was replacing the single departure time with an array holding one departure time per server, where infinity marks an idle server. The simulator was evaluated through six experiments using independent replications and 95\% confidence intervals: validation against the Erlang C formula, the effect of utilization, a comparison of different ways to organize the same capacity (economies of scale), server dimensioning, convergence with respect to simulation length, and the distribution of the number of customers in the system. Simulated results agreed with theory in 59 of the 60 tested combinations, with relative errors below 1\% for $\E[N]$ and $\E[W]$. Little's Law held in every run. The experiments also showed that waiting time grows explosively as utilization approaches 1, that a single queue served by several servers is far more efficient than separate queues, and that short simulations under heavy load substantially underestimate the metrics because of the initial transient period.
+
+\vspace{0.5em}
+\noindent\textbf{Keywords:} queueing theory; M/M/$c$; discrete-event simulation; Little's Law; Erlang C.
+\end{abstract}
+
+% ================================================================== INTRODUÇÃO
+\section{Introdução}
+
+Filas fazem parte do dia a dia: caixa de supermercado, atendimento em banco, central telefônica, pedidos chegando a um servidor web. Em todos esses casos, existe um conflito simples de entender e difícil de resolver. Colocar poucos atendentes deixa os clientes esperando. Colocar atendentes demais deixa gente parada e custa caro. A teoria das filas existe justamente para medir esse conflito e ajudar a escolher um ponto de equilíbrio \citep{gross2018, kleinrock1975}.
+
+Alguns modelos de fila têm solução matemática fechada, como o M/M/1 e o M/M/$c$. Mesmo assim, a simulação continua sendo uma ferramenta importante. Primeiro, porque permite acompanhar o sistema evento por evento e entender \emph{por que} os números são o que são. Segundo, porque, depois de validado num caso com resposta conhecida, o simulador pode ser estendido para situações em que a matemática fica difícil ou impossível \citep{law2015, banks2010}.
+
+Na disciplina, partimos de um simulador M/M/1 em linguagem C desenvolvido em sala. Ele gera chegadas e atendimentos exponenciais, avança o relógio de evento em evento e calcula a ocupação do servidor, o número médio de clientes no sistema ($\E[N]$), o tempo médio de permanência ($\E[W]$) e o erro da Lei de Little. O objetivo deste trabalho foi adaptar esse simulador para o modelo M/M/$c$, com $c$ servidores atendendo uma fila única, e usá-lo para responder algumas perguntas:
+
+\begin{enumerate}
+  \item O simulador adaptado reproduz os valores teóricos do M/M/$c$?
+  \item Como o tempo de espera muda conforme a ocupação dos servidores aumenta?
+  \item Para a mesma capacidade total, é melhor ter um servidor rápido, vários servidores com fila única ou várias filas separadas?
+  \item Quantos servidores são necessários para atender a uma meta de qualidade?
+  \item Quanto tempo de simulação é preciso para confiar nos resultados?
+\end{enumerate}
+
+O restante do artigo está organizado assim: a Seção~\ref{sec:teoria} reúne os conceitos e fórmulas usados; a Seção~\ref{sec:metodo} descreve o simulador, as alterações feitas e o planejamento dos experimentos; a Seção~\ref{sec:resultados} apresenta e discute os resultados; e a Seção~\ref{sec:conclusao} traz as conclusões e sugestões de continuidade.
+
+% ================================================================== FUNDAMENTAÇÃO
+\section{Fundamentação teórica}\label{sec:teoria}
+
+\subsection{Notação de Kendall}
+
+\citet{kendall1953} propôs descrever uma fila pela notação $A/B/c$, em que $A$ é a distribuição do tempo entre chegadas, $B$ é a distribuição do tempo de atendimento e $c$ é o número de servidores. A letra M (de \emph{markoviano}, ou sem memória) indica a distribuição exponencial. No modelo M/M/$c$, portanto, as chegadas formam um processo de Poisson com taxa $\lambda$, cada servidor atende com tempo exponencial de taxa $\mu$ e há $c$ servidores idênticos. Fica subentendido que a capacidade do sistema e a população de clientes são infinitas e que a disciplina de atendimento é FIFO (primeiro a chegar, primeiro a ser atendido).
+
+\subsection{Distribuição exponencial e geração de tempos}
+
+A distribuição exponencial com taxa $\lambda$ tem média $1/\lambda$ e a propriedade de \emph{falta de memória}: o tempo que ainda falta até o próximo evento não depende de quanto tempo já passou. É essa propriedade que torna o M/M/$c$ tratável matematicamente.
+
+Para gerar esses tempos no computador, usamos o método da transformada inversa \citep{law2015}. Se $U$ é uniforme no intervalo $(0,1]$, então
+\begin{equation}
+  X = -\frac{1}{\lambda}\,\ln U
+  \label{eq:exp}
+\end{equation}
+tem distribuição exponencial com média $1/\lambda$. O intervalo $(0,1]$ é escolhido de propósito para que o logaritmo nunca receba zero.
+
+\subsection{Ocupação e estabilidade}
+
+A carga oferecida ao sistema, medida em Erlangs, é $a = \lambda/\mu$. Ela representa, em média, quantos servidores estariam ocupados ao mesmo tempo. A ocupação de cada servidor é
+\begin{equation}
+  \rho = \frac{\lambda}{c\,\mu} = \frac{a}{c}.
+  \label{eq:rho}
+\end{equation}
+O sistema só é estável se $\rho < 1$. Caso contrário, chegam mais clientes do que os servidores conseguem atender e a fila cresce indefinidamente.
+
+\subsection{Medidas de desempenho do M/M/$c$}
+
+As medidas usadas neste trabalho são:
+\begin{itemize}
+  \item $\E[N]$: número médio de clientes no sistema (esperando + em atendimento);
+  \item $\E[N_q]$: número médio de clientes apenas na fila de espera;
+  \item $\E[W]$: tempo médio que um cliente passa no sistema;
+  \item $\E[W_q]$: tempo médio que um cliente passa esperando, antes de ser atendido;
+  \item $P_{\text{espera}}$: probabilidade de um cliente chegar e encontrar todos os servidores ocupados.
+\end{itemize}
+
+Para o M/M/$c$ estável, a probabilidade de o sistema estar vazio é \citep{gross2018}
+\begin{equation}
+  P_0 = \left[\sum_{k=0}^{c-1}\frac{a^k}{k!} + \frac{a^c}{c!\,(1-\rho)}\right]^{-1},
+  \label{eq:p0}
+\end{equation}
+e a probabilidade de haver exatamente $n$ clientes no sistema é
+\begin{equation}
+  P_n =
+  \begin{cases}
+    \dfrac{a^n}{n!}\,P_0, & n < c,\\[8pt]
+    \dfrac{a^n}{c!\,c^{\,n-c}}\,P_0, & n \ge c.
+  \end{cases}
+  \label{eq:pn}
+\end{equation}
+
+A probabilidade de um cliente precisar esperar é dada pela fórmula de \textbf{Erlang C}, em homenagem ao engenheiro dinamarquês que estudou o congestionamento de centrais telefônicas \citep{erlang1917}:
+\begin{equation}
+  C(c,a) = P_{\text{espera}} = \frac{a^c}{c!\,(1-\rho)}\,P_0.
+  \label{eq:erlangc}
+\end{equation}
+A partir dela, obtêm-se as demais medidas:
+\begin{equation}
+  \E[N_q] = C(c,a)\,\frac{\rho}{1-\rho},\qquad
+  \E[W_q] = \frac{\E[N_q]}{\lambda},\qquad
+  \E[W] = \E[W_q] + \frac{1}{\mu},\qquad
+  \E[N] = \lambda\,\E[W].
+  \label{eq:medidas}
+\end{equation}
+Com $c=1$, essas expressões se reduzem às conhecidas fórmulas do M/M/1: $P_{\text{espera}}=\rho$ e $\E[N]=\rho/(1-\rho)$.
+
+Como as chegadas são de Poisson, vale a propriedade PASTA (\emph{Poisson Arrivals See Time Averages}): a fração de clientes que encontra o sistema num certo estado é igual à fração do tempo que o sistema passa nesse estado \citep{wolff1982}. Por isso, $P_{\text{espera}}$ pode ser medida na simulação simplesmente contando quantas chegadas encontraram todos os servidores ocupados.
+
+\subsection{Lei de Little}
+
+A Lei de Little relaciona três grandezas médias de qualquer sistema em equilíbrio \citep{little1961}:
+\begin{equation}
+  \E[N] = \lambda\,\E[W].
+  \label{eq:little}
+\end{equation}
+O resultado é bastante geral: não depende das distribuições, do número de servidores nem da ordem de atendimento. Também vale para a fila isoladamente, $\E[N_q]=\lambda\,\E[W_q]$. Na simulação, o ``erro de Little'' $\E[N]-\lambda\E[W]$ serve como verificação de consistência das medições.
+
+\subsection{Simulação de eventos discretos e método das áreas}
+
+Numa simulação de eventos discretos, o estado do sistema só muda em instantes específicos, que no nosso caso são as chegadas e as saídas. Em vez de avançar o tempo em passos fixos, o relógio salta diretamente para o próximo evento \citep{banks2010}.
+
+As médias temporais são calculadas pelo \emph{método das áreas}. Entre dois eventos consecutivos, o número de clientes $N(t)$ fica constante, e o gráfico de $N(t)$ é formado por retângulos. Somando suas áreas e dividindo pelo tempo total $T$, obtém-se
+\begin{equation}
+  \E[N] \approx \frac{1}{T}\int_0^T N(t)\,dt.
+\end{equation}
+Para $\E[W]$, o simulador usa duas curvas acumuladas: $A(t)$, o total de chegadas até $t$, e $D(t)$, o total de saídas até $t$. A área entre elas é a soma dos tempos de permanência de todos os clientes, e dividi-la pelo número de chegadas dá o tempo médio por cliente.
+
+\subsection{Intervalos de confiança e dimensionamento de replicações}
+
+Cada execução da simulação fornece uma estimativa diferente, porque depende dos números aleatórios sorteados. Diferentemente de cenários em que os parâmetros da população são conhecidos a priori (caso em que se utiliza a distribuição Normal, $z$), na simulação não conhecemos a média nem a variância reais do sistema; temos apenas $n$ replicações independentes como amostra. Por isso, o intervalo de confiança de 95\% é construído pela distribuição $t$ de Student com $n-1$ graus de liberdade \citep{law2015}:
+\begin{equation}
+  \bar{X} \pm h, \qquad h = t_{0{,}975;\,n-1}\,\underbrace{\frac{s}{\sqrt{n}}}_{\text{EP}},
+  \label{eq:ic}
+\end{equation}
+em que $\bar{X}$ é a média das replicações, $s$ é o desvio-padrão amostral, $\text{EP}=s/\sqrt{n}$ é o erro padrão e $h$ é a meia-largura (margem de erro). Como $h$ decresce proporcionalmente a $1/\sqrt{n}$, reduzir a margem de erro pela metade exige quadruplicar o número de replicações. Quando se deseja atingir uma margem alvo $h_{\text{alvo}}$, pode-se dimensionar $n$ iterativamente, adicionando replicações até que $h \le h_{\text{alvo}}$.
+
+Do ponto de vista estatístico, um intervalo de 95\% não significa que ``há 95\% de probabilidade de o valor real estar dentro deste intervalo específico'', pois o valor teórico é fixo; significa que o procedimento adotado gera intervalos que capturam o parâmetro verdadeiro em 95\% das repetições do experimento. Além disso, como a fila inicia vazia ($N=0$), simulações curtas sob alta carga sofrem viés negativo do período transitório (\emph{warm-up}), exigindo o descarte inicial ou simulações longas para que o IC seja válido.
+
+% ================================================================== METODOLOGIA
+\section{Metodologia}\label{sec:metodo}
+
+\subsection{Simulador M/M/1 de partida}
+
+O código fornecido em aula mantém o horário da próxima chegada, o horário de saída do cliente em atendimento e um contador com o número de clientes no sistema. A cada iteração, o próximo evento é o menor desses horários. Numa chegada, se o servidor estiver livre, o atendimento começa imediatamente; numa saída, se houver alguém esperando, o próximo atendimento começa. Durante a execução, o programa acumula o tempo de trabalho do servidor e as áreas usadas no cálculo de $\E[N]$ e $\E[W]$.
+
+\subsection{Adaptação para M/M/$c$}
+
+A ideia central da adaptação foi substituir a variável única de saída por um \textbf{vetor} \texttt{saida\_cliente[c]}, alocado dinamicamente, com um horário de saída para cada servidor. Um servidor ocioso recebe o valor \texttt{INFINITY}. Essa escolha simplifica bastante o código: o próximo evento continua sendo o mínimo entre a próxima chegada e a menor saída, e, se todos os servidores estiverem livres, a menor saída é infinita e a chegada vence naturalmente. A Tabela~\ref{tab:mudancas} resume as alterações.
+
+\begin{table}[H]
+\centering
+\caption{Principais diferenças entre o simulador M/M/1 original e a versão M/M/$c$.}
+\label{tab:mudancas}
+\small
+\begin{tabular}{p{4cm}p{5cm}p{5.5cm}}
+\toprule
+Aspecto & M/M/1 (original) & M/M/$c$ (adaptado)\\
+\midrule
+Saída do atendimento & uma variável & vetor com $c$ posições\\
+Servidor ocioso & sistema vazio (\texttt{fila == 0}) & saída igual a \texttt{INFINITY}\\
+Atender na chegada & se \texttt{fila == 0} & se \texttt{fila < c}\\
+Atender o próximo na saída & se \texttt{fila > 0} & se \texttt{fila >= c} (após o decremento)\\
+Ocupação & trabalho / $T$ & trabalho / ($T \cdot c$)\\
+Funções novas & --- & \texttt{proximo\_servidor()} e \texttt{servidor\_livre()}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A condição da saída merece um comentário. A variável \texttt{fila} conta todos os clientes no sistema. Quando um cliente sai, ela é decrementada; se ainda restarem $c$ ou mais clientes, os outros $c-1$ servidores estão ocupados e quem sobra está necessariamente esperando. Nesse caso, o servidor que acabou de liberar já começa um novo atendimento. Com $c=1$, essa regra se reduz exatamente à do código original, o que foi usado como primeira verificação da adaptação. O trecho principal do laço está no Apêndice~\ref{ap:codigo}.
+
+\subsection{Versão experimental e métricas adicionais}
+
+Para rodar centenas de simulações, criamos uma segunda versão do programa, \texttt{mmc\_exp.c}. Ela tem exatamente a mesma lógica, mas recebe os parâmetros pela linha de comando (incluindo semente aleatória e um tempo opcional de aquecimento \texttt{tempo\_aquecimento}), acumula a ocupação de forma exata por intervalo $\Delta t$, não imprime cada evento e calcula três medidas a mais:
+\begin{itemize}
+  \item $\E[N_q]$ e $\E[W_q]$, pelo método das áreas aplicado a $N_q(t)=\max(N(t)-c,\,0)$;
+  \item $P_{\text{espera}}$, contando as chegadas que encontram todos os servidores ocupados;
+  \item a distribuição de $N$, registrando quanto tempo o sistema passa com $n$ clientes, para $n=0,1,\dots$
+\end{itemize}
+
+Os experimentos foram coordenados por um script em Python (\texttt{experimentos.py}), que chama o simulador em C, calcula médias e intervalos de confiança com as bibliotecas NumPy e SciPy, compara com as fórmulas da Seção~\ref{sec:teoria} e gera os gráficos com Matplotlib. Cada replicação usa uma semente diferente, e a sequência de sementes é fixa, de modo que todos os resultados deste artigo podem ser reproduzidos.
+
+\subsection{Planejamento dos experimentos}
+
+Em todos os experimentos, exceto no de dimensionamento, fixamos a taxa de chegada em $\lambda=1$ cliente por unidade de tempo (u.t.) e escolhemos o tempo médio de atendimento $1/\mu = \rho\,c/\lambda$ para obter a ocupação desejada. Salvo indicação em contrário, cada simulação durou $T=100.000$~u.t., o que corresponde a cerca de 100 mil clientes. O sistema sempre começa vazio. A Tabela~\ref{tab:experimentos} resume o planejamento.
+
+\begin{table}[H]
+\centering
+\caption{Resumo dos experimentos realizados.}
+\label{tab:experimentos}
+\small
+\begin{tabular}{clp{6.2cm}c}
+\toprule
+Exp. & Objetivo & Configuração & Replicações\\
+\midrule
+E1 & Validação & $c\in\{1,2,3,5,10\}$, $\rho\in\{0{,}5;\,0{,}8\}$ & 30\\
+E2 & Efeito da ocupação & $c\in\{1,2,4\}$, $\rho$ de 0,1 a 0,95 & 10\\
+E3 & Economia de escala & mesma capacidade organizada de três formas, $\rho$ de 0,2 a 0,95 & 10\\
+E4 & Dimensionamento (API) & $\lambda=50$/s ($20$~ms), $1/\mu=160$~ms ($a=8$ Erlangs), $c$ de 9 a 15 & 20\\
+E5 & Convergência & $c=3$, $\rho\in\{0{,}5;\,0{,}9\}$, $T$ de $10^2$ a $10^6$ & 30\\
+E6 & Distribuição de $N$ & $c=3$, $\rho=0{,}8$ & 30\\
+E8 & Aquecimento, IC e $c=1000$ & \emph{warm-up} ($\rho=0{,}9$), IC iterativo ($h\le2$~ms) e $c=1000$ & 80 / 21 / 5\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ================================================================== RESULTADOS
+\section{Resultados e discussão}\label{sec:resultados}
+
+\subsection{Comportamento do sistema ao longo do tempo}
+
+Antes de olhar para as médias, vale ver como o sistema se comporta numa única execução. A Figura~\ref{fig:trajetoria} mostra o número de clientes $N(t)$ nas primeiras 200~u.t. de duas simulações com $c=3$. Com $\rho=0{,}5$, o sistema raramente passa de três clientes, e a fila se forma e desaparece rapidamente. Com $\rho=0{,}9$, o comportamento muda bastante: há longos períodos acima da linha $c=3$, com picos de mais de 15 clientes. Como sobra pouca capacidade livre, quando a fila se forma ela demora muito mais para esvaziar: os servidores não têm ``folga'' para recuperar o atraso.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{e7_trajetoria.pdf}
+  \caption{Trajetória do número de clientes no sistema em duas execuções com $c=3$. A linha pontilhada marca $N=c$; acima dela há clientes esperando.}
+  \label{fig:trajetoria}
+\end{figure}
+
+\subsection{E1 -- Validação contra a teoria}
+
+A Tabela~\ref{tab:validacao} compara os valores simulados com os teóricos para $\rho=0{,}8$, que é o caso mais exigente entre os dois testados. Como $\lambda=1$, $\E[N]$ e $\E[W]$ têm o mesmo valor numérico (pela Lei de Little), assim como $\E[N_q]$ e $\E[W_q]$. Por isso a tabela mostra apenas uma de cada par.
+
+\begin{table}[H]
+\centering
+\caption{E1: valores simulados (média $\pm$ meia-largura do IC 95\%, 30 replicações) e teóricos para $\rho=0{,}8$.}
+\label{tab:validacao}
+\small
+\begin{tabular}{c cc cc cc}
+\toprule
+& \multicolumn{2}{c}{$\E[N]$} & \multicolumn{2}{c}{$\E[W_q]$} & \multicolumn{2}{c}{$P_{\text{espera}}$}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+$c$ & Simulado & Teórico & Simulado & Teórico & Simulado & Teórico\\
+\midrule
+1  & 4,023 $\pm$ 0,048 & 4,000 & 3,222 $\pm$ 0,046 & 3,200 & 0,801 $\pm$ 0,001 & 0,800\\
+2  & 4,421 $\pm$ 0,049 & 4,444 & 2,827 $\pm$ 0,044 & 2,844 & 0,710 $\pm$ 0,002 & 0,711\\
+3  & 4,950 $\pm$ 0,044 & 4,989 & 2,554 $\pm$ 0,040 & 2,589 & 0,646 $\pm$ 0,002 & 0,647\\
+5  & 6,249 $\pm$ 0,042 & 6,216 & 2,240 $\pm$ 0,038 & 2,216 & 0,556 $\pm$ 0,002 & 0,554\\
+10 & 9,612 $\pm$ 0,047 & 9,637 & 1,617 $\pm$ 0,038 & 1,637 & 0,407 $\pm$ 0,003 & 0,409\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A concordância é muito boa. Considerando as seis métricas medidas ($\rho$, $\E[N]$, $\E[W]$, $\E[N_q]$, $\E[W_q]$ e $P_{\text{espera}}$), os 5 valores de $c$ e os 2 valores de $\rho$, foram 60 comparações. Em 59 delas, o valor teórico ficou dentro do intervalo de confiança. A única exceção foi $P_{\text{espera}}$ com $c=10$ e $\rho=0{,}5$ (simulado $0{,}0355\pm0{,}0005$, teórico $0{,}0361$). Isso não indica erro no simulador: com intervalos de 95\%, espera-se que cerca de 5\% deles, ou três em 60, não contenham o valor verdadeiro apenas por acaso. Obter uma única falha está dentro do esperado.
+
+O erro relativo de $\E[N]$ e $\E[W]$ ficou abaixo de 0,8\% em todos os casos (abaixo de 0,12\% para $\rho=0{,}5$). As medidas da fila, $\E[N_q]$ e $\E[W_q]$, tiveram erros relativos um pouco maiores, de até 2,2\%. Isso acontece porque os valores absolutos são pequenos: com $c=10$ e $\rho=0{,}5$, $\E[W_q]$ teórico é apenas 0,036~u.t., e qualquer pequena flutuação pesa muito em termos percentuais. A ocupação medida ficou sempre a menos de 0,2\% do valor teórico.
+
+A Lei de Little foi verificada em todas as execuções de todos os experimentos: o maior erro absoluto observado foi da ordem de $10^{-8}$, ou seja, apenas arredondamento numérico. Esse resultado precisa ser interpretado com cuidado. Como $\E[N]$ e $\E[W]$ são calculados a partir das mesmas curvas de chegadas e saídas, a lei é praticamente garantida pela própria forma de medir. O erro de Little zerado confirma que a contabilidade das áreas está coerente, mas sozinho não prova que o modelo está certo. Quem faz esse papel é a comparação com a teoria da Tabela~\ref{tab:validacao}.
+
+\subsection{E2 -- Efeito da ocupação}
+
+A Figura~\ref{fig:rho} mostra o tempo médio no sistema dividido pelo tempo médio de atendimento, $\E[W]/\E[S]$, em função da ocupação. Essa normalização facilita a comparação entre diferentes valores de $c$: um valor igual a 1 significa que o cliente praticamente não espera, e um valor igual a 10 significa que ele passa no sistema dez vezes o tempo do seu próprio atendimento.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{e2_ew_rho.pdf}
+  \caption{E2: tempo no sistema relativo ao tempo de atendimento em função da ocupação (escala logarítmica). As linhas são os valores teóricos, e os pontos, a média de 10 replicações com IC 95\%.}
+  \label{fig:rho}
+\end{figure}
+
+Dois comportamentos ficam evidentes. O primeiro é o crescimento explosivo perto de $\rho=1$. No M/M/1, passar de $\rho=0{,}8$ para $0{,}9$ mais que dobra o tempo no sistema (de 4 para 9~u.t.), e chegar a $0{,}95$ o dobra novamente (19~u.t.). Isso vem do termo $1/(1-\rho)$ nas fórmulas, e é a razão pela qual sistemas reais não são planejados para operar perto de 100\% de ocupação.
+
+O segundo é que, para uma mesma ocupação, mais servidores significam menos espera relativa. Com $\rho=0{,}8$, o cliente do M/M/1 passa 5 vezes o tempo de atendimento no sistema; com $c=2$, 2,8 vezes; e com $c=4$, só 1,75 vez. Com vários servidores, é menos provável que todos estejam ocupados ao mesmo tempo, como mostra a Figura~\ref{fig:pespera}: com $\rho=0{,}5$, a probabilidade de esperar cai de 50\% ($c=1$) para 17\% ($c=4$).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{e2_pespera_rho.pdf}
+  \caption{E2: probabilidade de um cliente precisar esperar (fórmula de Erlang C) em função da ocupação.}
+  \label{fig:pespera}
+\end{figure}
+
+Também se observa que os intervalos de confiança ficam bem maiores conforme $\rho$ se aproxima de 1 (Figura~\ref{fig:rho}). Com $\rho=0{,}95$ e $c=1$, a meia-largura do intervalo chegou a 10\% da média, contra menos de 0,5\% com $\rho\le0{,}5$. Sistemas muito carregados não são apenas mais lentos, mas também mais imprevisíveis, e por isso exigem simulações mais longas.
+
+\subsection{E3 -- Economia de escala}
+
+Neste experimento, a capacidade total de atendimento foi mantida fixa e organizada de três formas diferentes, sempre com a mesma demanda $\lambda=1$:
+\begin{itemize}
+  \item \textbf{4 filas M/M/1 separadas}: quatro servidores, cada um com sua própria fila, recebendo um quarto dos clientes;
+  \item \textbf{M/M/4 com fila única}: os mesmos quatro servidores, mas com uma única fila compartilhada;
+  \item \textbf{M/M/1 rápido}: um único servidor quatro vezes mais rápido.
+\end{itemize}
+As três configurações têm exatamente a mesma ocupação $\rho$. A Figura~\ref{fig:escala} mostra o resultado.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{e3_escala.pdf}
+  \caption{E3: tempo médio no sistema (esquerda) e na fila (direita) para três formas de organizar a mesma capacidade. Escala logarítmica.}
+  \label{fig:escala}
+\end{figure}
+
+As filas separadas são, de longe, a pior opção. Com $\rho=0{,}8$, o tempo médio no sistema foi de 16,0~u.t., contra 5,6~u.t. na fila única: quase três vezes mais, com os mesmos quatro servidores. A explicação é intuitiva: com filas separadas, pode acontecer de um servidor estar parado enquanto outra fila tem gente esperando, e isso é desperdício de capacidade. Na fila única, nenhum servidor fica ocioso enquanto houver alguém esperando. É o mesmo princípio que levou bancos e aeroportos a adotarem a ``fila única'' que se divide entre os caixas \citep{smith1981}.
+
+Entre a fila única com quatro servidores e o servidor único rápido, a comparação é mais sutil e depende da métrica. O M/M/1 rápido tem sempre o menor tempo \emph{no sistema}, porque cada atendimento dura quatro vezes menos (com $\rho=0{,}2$: 0,25~u.t. contra 0,80~u.t.). Por outro lado, a fila única com quatro servidores tem o menor tempo \emph{na fila}: com $\rho=0{,}2$, a espera média foi de 0,002~u.t., contra 0,050~u.t. no servidor rápido, porque é raro os quatro servidores estarem ocupados ao mesmo tempo. Conforme $\rho$ aumenta, as duas configurações se aproximam, e com $\rho=0{,}95$ os tempos no sistema são praticamente iguais (19,0 e 20,7~u.t. na teoria). Na prática, a escolha depende do que incomoda mais o cliente, o tempo total ou o tempo parado esperando, e também de fatores que o modelo não considera, como a vantagem de não depender de um único servidor que pode falhar.
+
+\subsection{E4 -- Dimensionamento de \emph{workers} em uma API de \emph{checkout}}
+
+Para ilustrar um cenário computacional concreto, modelamos um \emph{cluster} de \emph{workers} de uma API de \emph{checkout} em \emph{e-commerce} durante um pico de \emph{Black Friday}. O sistema recebe em média $\lambda=50$ requisições por segundo (uma a cada $20$~ms), e cada transação leva em média $1/\mu=160$~ms para ser processada em um \emph{worker}. A carga oferecida é de $a=8$ Erlangs: com $c=8$, o sistema seria instável ($\rho=1$), portanto o mínimo possível é $c=9$. A pergunta de engenharia é: quantos \emph{workers} são necessários para atender a um acordo de nível de serviço (SLA) de espera na fila? A Tabela~\ref{tab:dimensionamento} e a Figura~\ref{fig:dimensionamento} mostram os resultados para $c$ de 9 a 15.
+
+\begin{table}[H]
+\centering
+\caption{E4: desempenho do \emph{cluster} em função do número de \emph{workers} ($\lambda=50$/s, $1/\mu=160$~ms, 20 replicações). $N_{\max}$ é a média, entre as replicações, do pico simultâneo de requisições no sistema.}
+\label{tab:dimensionamento}
+\small
+\begin{tabular}{c c cc cc c c}
+\toprule
+& & \multicolumn{2}{c}{$P_{\text{espera}}$ (\%)} & \multicolumn{2}{c}{$\E[W_q]$ (ms)} & & \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+$c$ & $\rho$ (\%) & Simulado & Teórico & Simulado & Teórico & $\E[N]$ & $N_{\max}$\\
+\midrule
+9  & 89,0 & 65,7 $\pm$ 0,7 & 65,3 & 107,23 $\pm$ 5,70 & 104,53 & 13,38 & 73,3\\
+10 & 80,0 & 40,8 $\pm$ 0,3 & 40,9 & 32,01 $\pm$ 0,75  & 32,73  & 9,60  & 46,0\\
+11 & 72,7 & 24,4 $\pm$ 0,3 & 24,5 & 12,89 $\pm$ 0,42  & 13,06  & 8,64  & 36,2\\
+12 & 66,6 & 13,8 $\pm$ 0,2 & 14,0 & 5,56 $\pm$ 0,18   & 5,59   & 8,27  & 32,5\\
+13 & 61,5 & 7,6 $\pm$ 0,2  & 7,6  & 2,46 $\pm$ 0,08   & 2,43   & 8,12  & 29,8\\
+14 & 57,1 & 3,9 $\pm$ 0,1  & 3,9  & 1,01 $\pm$ 0,05   & 1,05   & 8,05  & 26,5\\
+15 & 53,3 & 1,9 $\pm$ 0,1  & 1,9  & 0,43 $\pm$ 0,03   & 0,44   & 8,02  & 25,5\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{e4_dimensionamento.pdf}
+  \caption{E4: espera média na fila (esquerda, escala logarítmica) e ocupação e probabilidade de espera (direita) em função do número de \emph{workers}.}
+  \label{fig:dimensionamento}
+\end{figure}
+
+O resultado mais interessante é o ganho enorme dos primeiros \emph{workers} extras. Passar de 9 para 10 \emph{workers} reduz a espera média de 107,2~ms para 32,0~ms, uma queda de cerca de 70\%. Já passar de 14 para 15 reduz a espera de 1,01~ms para 0,43~ms, uma diferença imperceptível para o usuário final. Ao mesmo tempo, a ocupação cai de 89\% para 53\%, isto é, quase metade da capacidade contratada fica ociosa.
+
+A escolha de $c$ depende diretamente do SLA da aplicação:
+\begin{itemize}
+  \item se a meta for espera média na fila de até 20~ms, são necessários \textbf{11 \emph{workers}} ($\E[W_q] = 12{,}89$~ms; com 10, ainda é 32,0~ms);
+  \item se a meta for que no máximo 20\% das requisições peguem fila, são necessários \textbf{12 \emph{workers}} (com 11, ainda são 24,4\%);
+  \item acima de 13 \emph{workers}, o ganho de latência é marginal e a ociosidade passa de 40\%.
+\end{itemize}
+
+A coluna $N_{\max}$ revela um aspecto crítico para infraestrutura que as médias escondem: mesmo com $c=11$ e apenas 8,6 requisições no sistema em média, houve picos médios de 36 requisições simultâneas (e até 73 com $c=9$). Esse dado orienta o dimensionamento do \emph{buffer} de conexões e do limite de memória do servidor de borda.
+
+\subsection{E5 -- Convergência e período transitório}
+
+O simulador sempre começa com o sistema vazio, uma situação que não é ``típica'' quando o sistema está carregado. A Tabela~\ref{tab:convergencia} e a Figura~\ref{fig:convergencia} mostram como a estimativa de $\E[N]$ se comporta à medida que o tempo de simulação $T$ aumenta, para $c=3$.
+
+\begin{table}[H]
+\centering
+\caption{E5: estimativa de $\E[N]$ em função do tempo de simulação ($c=3$, 30 replicações). Valores teóricos: 1,737 ($\rho=0{,}5$) e 10,054 ($\rho=0{,}9$).}
+\label{tab:convergencia}
+\small
+\begin{tabular}{r cc cc}
+\toprule
+& \multicolumn{2}{c}{$\rho=0{,}5$} & \multicolumn{2}{c}{$\rho=0{,}9$}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+$T$ & $\E[N]$ simulado & Erro & $\E[N]$ simulado & Erro\\
+\midrule
+100       & 1,728 $\pm$ 0,162 & $-$0,5\% & 6,740 $\pm$ 1,418 & $-$33,0\%\\
+1.000     & 1,738 $\pm$ 0,054 & 0,0\%    & 9,412 $\pm$ 1,290 & $-$6,4\%\\
+10.000    & 1,740 $\pm$ 0,015 & 0,2\%    & 9,589 $\pm$ 0,533 & $-$4,6\%\\
+100.000   & 1,736 $\pm$ 0,005 & $-$0,1\% & 10,153 $\pm$ 0,238 & 1,0\%\\
+1.000.000 & 1,737 $\pm$ 0,001 & 0,0\%    & 10,072 $\pm$ 0,061 & 0,2\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{e5_convergencia.pdf}
+  \caption{E5: razão entre o $\E[N]$ simulado e o teórico (esquerda) e largura relativa do intervalo de confiança (direita) em função do tempo de simulação. Escalas logarítmicas no eixo horizontal.}
+  \label{fig:convergencia}
+\end{figure}
+
+Com $\rho=0{,}5$, mesmo simulações curtas de 100~u.t. dão estimativas sem viés, apenas com mais variação. Com $\rho=0{,}9$, a situação é bem diferente. Em simulações de 100~u.t., $\E[N]$ foi \emph{subestimado} em 33\%, e o intervalo de confiança nem chega a conter o valor teórico. O motivo é o \textbf{período transitório}: o sistema leva um bom tempo para sair do estado vazio inicial e ``encher'' até o nível típico de equilíbrio, e todo esse período inicial, com poucos clientes, entra na média. Quanto maior a ocupação, mais longo é esse aquecimento.
+
+À medida que $T$ cresce, o peso do transitório diminui e o viés desaparece. A largura do intervalo de confiança também cai de forma regular, aproximadamente proporcional a $1/\sqrt{T}$: multiplicar o tempo por 100 reduz a incerteza cerca de 10 vezes. Na prática, isso mostra que o tempo de 100.000~u.t. adotado nos demais experimentos é adequado, mas que, para sistemas muito carregados ou simulações mais curtas, seria recomendável descartar um período inicial de aquecimento (\emph{warm-up}) antes de começar a coletar estatísticas \citep{law2015}.
+
+\subsection{E6 -- Distribuição do número de clientes}
+
+Por fim, comparamos não só a média, mas a distribuição completa do número de clientes no sistema com a fórmula teórica~\eqref{eq:pn}. A Figura~\ref{fig:distribuicao} mostra o resultado para $c=3$ e $\rho=0{,}8$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{e6_distribuicao.pdf}
+  \caption{E6: proporção do tempo com $n$ clientes no sistema ($c=3$, $\rho=0{,}8$, média de 30 replicações) comparada à distribuição teórica.}
+  \label{fig:distribuicao}
+\end{figure}
+
+As barras simuladas e os pontos teóricos praticamente se sobrepõem: a maior diferença entre as probabilidades foi de 0,0005. A forma da distribuição também é instrutiva. Até $n=c-1=2$, as probabilidades crescem, porque cada novo cliente ainda encontra um servidor livre. A partir de $n=c=3$, todos os servidores estão ocupados e a distribuição passa a decair geometricamente, com razão $\rho=0{,}8$, exatamente como prevê a segunda linha da equação~\eqref{eq:pn}. Esse resultado confirma que o simulador reproduz não só as médias, mas o comportamento probabilístico completo do modelo.
+
+\subsection{E8 -- Aquecimento, dimensionamento iterativo do IC e escala ($c=1000$)}
+
+Para avaliar diretamente os mecanismos de rigor estatístico e escalabilidade, executamos três verificações complementares:
+\begin{enumerate}
+  \item \textbf{Descarte do aquecimento (\emph{warm-up}):} Em um cenário carregado ($c=3$, $\rho=0{,}90$, média entre chegadas de $20$~ms e atendimento de $54$~ms, $80$ replicações), simulações sem descarte ($T=20.000$~ms, $T_{\text{aquec}}=0$) produziram $\E[W]=173{,}76 \pm 12{,}98$~ms frente ao valor teórico de $201{,}07$~ms (erro de $-13{,}6\%$, com o IC falhando em conter o valor teórico). Ao descartar os primeiros $4.000$~ms ($T_{\text{total}}=24.000$~ms), a estimativa passou para $\E[W]=202{,}11 \pm 15{,}86$~ms (erro de $+0{,}5\%$), capturando o valor teórico dentro do intervalo.
+  \item \textbf{Dimensionamento iterativo de $n$:} No cenário da API de \emph{checkout} com $c=11$ \emph{workers} ($T=120.000$~ms, $T_{\text{aquec}}=4.000$~ms), aplicamos a Equação~\eqref{eq:ic} iterativamente buscando meia-largura $h \le 2{,}0$~ms para $\E[W]$. Partindo de $n=5$ ($h=6{,}05$~ms, $t_{0{,}975;4}=2{,}776$), a margem caiu progressivamente até atingir $h=1{,}97$~ms em $n=21$ replicações ($t_{0{,}975;20}=2{,}086$), estimando $\E[W]=173{,}69 \pm 1{,}97$~ms (teórico: $173{,}06$~ms), como mostra a Figura~\ref{fig:ic_iterativo}.
+  \item \textbf{Escalabilidade extrema ($c=1000$):} Para comprovar que a alocação dinâmica suporta grandes arquiteturas, simulamos $c=1000$ servidores ($\lambda=500$/s, $1/\mu=1600$~ms, $\rho=0{,}8$, $5$ replicações). O simulador executou sem falhas e obteve $\rho = 0{,}80056 \pm 0{,}00463$ (teórico: $0{,}8$), $\E[N] = 800{,}56 \pm 4{,}63$ (teórico: $800{,}0$) e $\E[W] = 1603{,}95 \pm 2{,}65$~ms (teórico: $1600{,}0$~ms), com erro máximo de Little de $3\times 10^{-10}$.
+\end{enumerate}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{e8_ic_iterativo.pdf}
+  \caption{E8: redução da meia-largura $h$ do IC 95\% (distribuição $t$ de Student) para $\E[W]$ conforme o número de replicações $n$ aumenta, até atingir a meta $h_{\text{alvo}} = 2{,}0$~ms em $n=21$.}
+  \label{fig:ic_iterativo}
+\end{figure}
+
+\subsection{Limitações}
+
+Alguns pontos devem ser considerados ao interpretar os resultados:
+\begin{itemize}
+  \item O gerador \texttt{rand()} da biblioteca padrão do C é simples e sua qualidade varia entre implementações \citep{park1988}. Os resultados foram coerentes com a teoria, mas, para estudos mais rigorosos, recomenda-se um gerador mais robusto.
+  \item O modelo considera servidores idênticos, capacidade e população infinitas e clientes que nunca desistem. Sistemas reais podem ter \emph{workers} heterogêneos, limite de fila e \emph{timeouts} de requisição.
+\end{itemize}
+
+% ================================================================== CONCLUSÃO
+\section{Conclusão}\label{sec:conclusao}
+
+Neste trabalho, adaptamos o simulador M/M/1 desenvolvido em aula para o modelo M/M/$c$. A mudança principal foi pequena, mas conceitualmente importante: trocar a variável única de saída por um vetor com um horário por servidor, usando o infinito para representar servidores livres. As condições de atendimento passaram de ``sistema vazio'' e ``sistema não vazio'' para ``menos de $c$ clientes'' e ``pelo menos $c$ clientes''.
+
+Os experimentos mostraram que o simulador adaptado reproduz com precisão a teoria do M/M/$c$: em 59 de 60 comparações, o valor teórico ficou dentro do intervalo de confiança de 95\%, o que está dentro do esperado estatisticamente. A distribuição completa do número de clientes também coincidiu com a fórmula teórica.
+
+Além da validação, os resultados ilustram lições práticas da teoria das filas:
+\begin{itemize}
+  \item o tempo de espera cresce de forma explosiva quando a ocupação se aproxima de 100\%, e os resultados ficam também mais variáveis;
+  \item para a mesma capacidade, uma fila única compartilhada por vários servidores é muito superior a filas separadas, chegando a reduzir o tempo no sistema em quase três vezes;
+  \item no dimensionamento, os primeiros servidores adicionais trazem grandes ganhos, mas, a partir de certo ponto, novos servidores quase não melhoram o serviço e aumentam a ociosidade;
+  \item simulações curtas de sistemas muito carregados podem subestimar bastante as métricas, por causa do período transitório.
+\end{itemize}
+
+Como trabalhos futuros, sugerimos incluir um período de aquecimento configurável, substituir o gerador \texttt{rand()} por um gerador de melhor qualidade e estender o simulador para outros modelos que não têm solução analítica simples, como atendimentos com distribuição não exponencial (M/G/$c$), capacidade limitada (M/M/$c$/$K$) ou clientes que desistem de esperar. Como o simulador já foi validado num caso com resposta conhecida, essas extensões podem ser feitas com mais confiança.
+
+% ================================================================== REFERÊNCIAS
+\begin{thebibliography}{99}
+
+\bibitem[Banks et al.(2010)]{banks2010}
+BANKS, J.; CARSON, J. S.; NELSON, B. L.; NICOL, D. M.
+\textbf{Discrete-event system simulation}. 5. ed. Upper Saddle River: Prentice Hall, 2010.
+
+\bibitem[Erlang(1917)]{erlang1917}
+ERLANG, A. K.
+Solution of some problems in the theory of probabilities of significance in automatic telephone exchanges.
+\textbf{Elektroteknikeren}, v. 13, 1917.
+
+\bibitem[Gross et al.(2018)]{gross2018}
+GROSS, D.; SHORTLE, J. F.; THOMPSON, J. M.; HARRIS, C. M.
+\textbf{Fundamentals of queueing theory}. 5. ed. Hoboken: Wiley, 2018.
+
+\bibitem[Kendall(1953)]{kendall1953}
+KENDALL, D. G.
+Stochastic processes occurring in the theory of queues and their analysis by the method of the imbedded Markov chain.
+\textbf{The Annals of Mathematical Statistics}, v. 24, n. 3, p. 338--354, 1953.
+
+\bibitem[Kleinrock(1975)]{kleinrock1975}
+KLEINROCK, L.
+\textbf{Queueing systems}. Volume 1: Theory. New York: Wiley, 1975.
+
+\bibitem[Law(2015)]{law2015}
+LAW, A. M.
+\textbf{Simulation modeling and analysis}. 5. ed. New York: McGraw-Hill, 2015.
+
+\bibitem[Little(1961)]{little1961}
+LITTLE, J. D. C.
+A proof for the queuing formula: $L = \lambda W$.
+\textbf{Operations Research}, v. 9, n. 3, p. 383--387, 1961.
+
+\bibitem[Park e Miller(1988)]{park1988}
+PARK, S. K.; MILLER, K. W.
+Random number generators: good ones are hard to find.
+\textbf{Communications of the ACM}, v. 31, n. 10, p. 1192--1201, 1988.
+
+\bibitem[Smith e Whitt(1981)]{smith1981}
+SMITH, D. R.; WHITT, W.
+Resource sharing for efficiency in traffic systems.
+\textbf{The Bell System Technical Journal}, v. 60, n. 1, p. 39--55, 1981.
+
+\bibitem[Wolff(1982)]{wolff1982}
+WOLFF, R. W.
+Poisson arrivals see time averages.
+\textbf{Operations Research}, v. 30, n. 2, p. 223--231, 1982.
+
+\end{thebibliography}
+
+% ================================================================== APÊNDICE
+\appendix
+\section{Trecho principal do simulador M/M/$c$}\label{ap:codigo}
+
+O código completo (\texttt{mmc.c}), a versão experimental (\texttt{mmc\_exp.c}) e o script de experimentos (\texttt{experimentos.py}) acompanham este artigo. A seguir, o laço principal da simulação, com os cálculos de áreas omitidos para facilitar a leitura.
+
+\begin{lstlisting}
+while(tempo_decorrido < tempo_simulacao){
+    int s = proximo_servidor(saida_cliente, c);     // quem termina primeiro
+    tempo_decorrido = min(chegada_cliente, saida_cliente[s]);
+
+    if(tempo_decorrido == chegada_cliente){         // CHEGADA
+        if(fila < c){                               // há servidor livre
+            int livre = servidor_livre(saida_cliente, c);
+            saida_cliente[livre] = tempo_decorrido +
+                (-1.0/media_atendimento) * log(aleatorio());
+            soma_atendimentos += saida_cliente[livre] - tempo_decorrido;
+        }
+        fila++;
+        chegada_cliente = tempo_decorrido +
+            (-1.0/intervalo_chegadas) * log(aleatorio());
+        /* ... atualização das áreas de E[N] e das chegadas ... */
+    }else{                                          // SAÍDA do servidor s
+        fila--;
+        if(fila >= c){                              // alguém estava esperando
+            saida_cliente[s] = tempo_decorrido +
+                (-1.0/media_atendimento) * log(aleatorio());
+            soma_atendimentos += saida_cliente[s] - tempo_decorrido;
+        }else{
+            saida_cliente[s] = INFINITY;            // servidor fica livre
+        }
+        /* ... atualização das áreas de E[N] e das saídas ... */
+    }
+}
+\end{lstlisting}
+
+\end{document}
