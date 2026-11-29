@@ -9,7 +9,7 @@
  *    número máximo no sistema e a distribuição de N (P(n)).
  *
  * Uso:
- *   ./mmc_exp <tempo_medio_chegadas> <tempo_medio_atendimento> <c> <tempo_simulacao> <semente>
+ *   ./mmc_exp <tempo_medio_chegadas> <tempo_medio_atendimento> <c> <tempo_simulacao> <semente> [tempo_aquecimento] [trace]
  *
  * Saída (2 linhas):
  *   linha 1: métricas separadas por vírgula (veja o printf no final)
@@ -18,6 +18,7 @@
 
 #include<stdio.h>
 #include<stdlib.h>
+#include<string.h>
 #include<math.h>
 
 #define HMAX 60   // tamanho do histograma de N
@@ -74,7 +75,18 @@ int main(int argc, char *argv[]) {
 	int c                     = atoi(argv[3]);
 	double tempo_simulacao    = atof(argv[4]);
 	srand((unsigned) atoi(argv[5]));
-	int trace = (argc > 6);  // 6º argumento opcional: imprime "tempo,N" de cada evento em stderr
+
+	double tempo_aquecimento = 0.0;
+	int trace = 0;
+	if(argc > 6){
+		if(strcmp(argv[6], "trace") == 0){
+			trace = 1;
+		}else{
+			tempo_aquecimento = atof(argv[6]);
+			if(argc > 7 && strcmp(argv[7], "trace") == 0) trace = 1;
+		}
+	}
+	int aquecido = (tempo_aquecimento <= 0.0);
 
 	Info en, ew_chegadas, ew_saidas;
 	iniciaInfo(&en);
@@ -94,6 +106,7 @@ int main(int argc, char *argv[]) {
 	/* métricas extras */
 	double area_nq = 0.0;                 // área debaixo de Nq(t) = max(N - c, 0)
 	unsigned long int chegadas_esperaram = 0; // chegadas que encontraram todos ocupados
+	unsigned long int chegadas_pos_aquec = 0; // chegadas após o período de aquecimento
 	unsigned long int max_sistema = 0;    // maior N observado
 	double hist[HMAX + 1];                // tempo passado com N = n
 	for(i = 0; i <= HMAX; i++) hist[i] = 0.0;
@@ -103,10 +116,34 @@ int main(int argc, char *argv[]) {
 		int s = proximo_servidor(saida_cliente, c);
 		tempo_decorrido = min(chegada_cliente, saida_cliente[s]);
 
+		if(!aquecido && tempo_decorrido >= tempo_aquecimento){
+			aquecido = 1;
+			tempo_ultimo_evento = tempo_aquecimento;
+			en.soma_areas = 0.0;
+			en.tempo_anterior = tempo_aquecimento;
+			en.numero_eventos = fila;
+			ew_chegadas.soma_areas = 0.0;
+			ew_chegadas.tempo_anterior = tempo_aquecimento;
+			ew_chegadas.numero_eventos = fila;
+			ew_saidas.soma_areas = 0.0;
+			ew_saidas.tempo_anterior = tempo_aquecimento;
+			ew_saidas.numero_eventos = 0;
+			chegadas_pos_aquec = 0;
+			soma_atendimentos = 0.0;
+			area_nq = 0.0;
+			chegadas_esperaram = 0;
+			max_sistema = fila;
+			for(i = 0; i <= HMAX; i++) hist[i] = 0.0;
+		}
+
 		/* antes de mudar N: acumula o trecho em que N ficou constante */
 		double dt = tempo_decorrido - tempo_ultimo_evento;
-		if(fila > (unsigned long) c) area_nq += (fila - c) * dt;
-		hist[fila < HMAX ? fila : HMAX] += dt;
+		if(aquecido){
+			unsigned long int ocupados = fila < (unsigned long) c ? fila : (unsigned long) c;
+			soma_atendimentos += ocupados * dt;
+			if(fila > (unsigned long) c) area_nq += (fila - c) * dt;
+			hist[fila < HMAX ? fila : HMAX] += dt;
+		}
 		tempo_ultimo_evento = tempo_decorrido;
 
 		if(tempo_decorrido == chegada_cliente){
@@ -114,12 +151,14 @@ int main(int argc, char *argv[]) {
 				int livre = servidor_livre(saida_cliente, c);
 				saida_cliente[livre] = tempo_decorrido +
 					(-1.0/media_atendimento) * log(aleatorio());
-				soma_atendimentos += saida_cliente[livre] - tempo_decorrido;
-			}else{
+			}else if(aquecido){
 				chegadas_esperaram++;
 			}
 			fila++;
-			if(fila > max_sistema) max_sistema = fila;
+			if(aquecido){
+				chegadas_pos_aquec++;
+				if(fila > max_sistema) max_sistema = fila;
+			}
 
 			chegada_cliente = tempo_decorrido +
 				(-1.0/intervalo_chegadas) * log(aleatorio());
@@ -136,7 +175,6 @@ int main(int argc, char *argv[]) {
 			if(fila >= (unsigned long) c){
 				saida_cliente[s] = tempo_decorrido +
 					(-1.0/media_atendimento) * log(aleatorio());
-				soma_atendimentos += saida_cliente[s] - tempo_decorrido;
 			}else{
 				saida_cliente[s] = INFINITY;
 			}
@@ -154,12 +192,13 @@ int main(int argc, char *argv[]) {
 	ew_chegadas.soma_areas += ew_chegadas.numero_eventos * (tempo_decorrido - ew_chegadas.tempo_anterior);
 	ew_saidas.soma_areas += ew_saidas.numero_eventos * (tempo_decorrido - ew_saidas.tempo_anterior);
 
-	double chegadas = (double) ew_chegadas.numero_eventos;
-	double lambda   = chegadas / tempo_decorrido;
-	double ocupacao = soma_atendimentos / (tempo_decorrido * c);
-	double en_final = en.soma_areas / tempo_decorrido;
+	double duracao  = tempo_decorrido - tempo_aquecimento;
+	double chegadas = (double) chegadas_pos_aquec;
+	double lambda   = chegadas / duracao;
+	double ocupacao = soma_atendimentos / (duracao * c);
+	double en_final = en.soma_areas / duracao;
 	double ew_final = (ew_chegadas.soma_areas - ew_saidas.soma_areas) / chegadas;
-	double enq      = area_nq / tempo_decorrido;
+	double enq      = area_nq / duracao;
 	double ewq      = area_nq / chegadas;
 	double p_espera = chegadas_esperaram / chegadas;
 	double little   = en_final - lambda * ew_final;
@@ -169,7 +208,7 @@ int main(int argc, char *argv[]) {
 		ocupacao, en_final, ew_final, enq, ewq, p_espera, lambda, little, chegadas, max_sistema);
 
 	printf("hist");
-	for(i = 0; i <= HMAX; i++) printf(",%.8f", hist[i] / tempo_decorrido);
+	for(i = 0; i <= HMAX; i++) printf(",%.8f", hist[i] / duracao);
 	printf("\n");
 
 	free(saida_cliente);
