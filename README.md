@@ -94,3 +94,23 @@ Em todos os casos, o erro de Little ficou em zero. Com ocupação alta (90%), E[
 - Para repetir exatamente a mesma simulação, troque a semente `time(NULL)` pela linha comentada `int sementeAleat = 10;`.
 - Para acompanhar a simulação evento por evento, descomente o `getchar();` no final do laço e use um tempo de simulação pequeno, como `10`.
 - Com `c = 1`, o programa se comporta como o simulador M/M/1 original.
+
+## Versão experimental e artigo
+
+Além do `mmc.c`, o projeto tem:
+
+- `simulador/mmc_exp.c`: mesma lógica do `mmc.c`, mas recebe os parâmetros pela linha de comando, não imprime cada evento e calcula métricas extras (E[Nq], E[Wq], probabilidade de espera, número máximo no sistema e distribuição de N):
+
+  ```bash
+  gcc -O2 -o simulador/mmc_exp simulador/mmc_exp.c -lm
+  ./simulador/mmc_exp 1 2.7 3 100000 42
+  # argumentos: tempo_medio_chegadas tempo_medio_atendimento c tempo_simulacao semente
+  ```
+
+- `experimentos/experimentos.py`: roda todos os cenários do artigo (precisa de `numpy`, `scipy`, `pandas` e `matplotlib`) e salva as tabelas em `dados/` e os gráficos em `figuras/`:
+
+  ```bash
+  python3 experimentos/experimentos.py
+  ```
+
+- `artigo/artigo.tex`: o artigo em LaTeX com os resultados.
