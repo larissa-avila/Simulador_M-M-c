@@ -99,18 +99,29 @@ Em todos os casos, o erro de Little ficou em zero. Com ocupação alta (90%), E[
 
 Além do `mmc.c`, o projeto tem:
 
-- `simulador/mmc_exp.c`: mesma lógica do `mmc.c`, mas recebe os parâmetros pela linha de comando, não imprime cada evento e calcula métricas extras (E[Nq], E[Wq], probabilidade de espera, número máximo no sistema e distribuição de N):
+- `simulador/mmc_exp.c`: mesma lógica do `mmc.c`, mas recebe os parâmetros pela linha de comando, não imprime cada evento, suporta período de aquecimento (`tempo_aquecimento`) e acumula a ocupação de forma exata no intervalo `[T_aquec, T]`. Também calcula métricas extras (E[Nq], E[Wq], probabilidade de espera, número máximo no sistema e distribuição de N):
 
   ```bash
+  # Linux / macOS:
   gcc -O2 -o simulador/mmc_exp simulador/mmc_exp.c -lm
-  ./simulador/mmc_exp 1 2.7 3 100000 42
-  # argumentos: tempo_medio_chegadas tempo_medio_atendimento c tempo_simulacao semente
+  ./simulador/mmc_exp 1 2.7 3 100000 42 5000
+  # Windows (PowerShell / MinGW):
+  gcc -O2 -o simulador/mmc_exp.exe simulador/mmc_exp.c -lm
+  .\simulador\mmc_exp.exe 1 2.7 3 100000 42 5000
+  # argumentos: tempo_medio_chegadas tempo_medio_atendimento c tempo_simulacao semente [tempo_aquecimento] [trace]
   ```
 
-- `experimentos/experimentos.py`: roda todos os cenários do artigo (precisa de `numpy`, `scipy`, `pandas` e `matplotlib`) e salva as tabelas em `dados/` e os gráficos em `figuras/`:
+- `experimentos/experimentos.py`: roda todos os cenários do artigo (precisa de `numpy`, `scipy`, `pandas` e `matplotlib`), detectando automaticamente `.exe` no Windows, e salva as tabelas em `dados/` e os gráficos em `figuras/`:
 
   ```bash
-  python3 experimentos/experimentos.py
+  python experimentos/experimentos.py
   ```
 
-- `artigo/artigo.tex`: o artigo em LaTeX com os resultados.
+  Além da validação contra Erlang C (`E1`), variação de ocupação (`E2`), economia de escala (`E3`), convergência (`E5`), distribuição de `N` (`E6`) e trajetória (`E7`), o script inclui:
+  - **E4 (Cenário computacional):** dimensionamento de *workers* em um cluster de API de *checkout* (Black Friday), com chegadas a cada 20 ms, atendimento médio de 160 ms e SLA de fila de 20 ms;
+  - **E8 (Rigor estatístico e escalabilidade):**
+    - efeito do descarte de aquecimento (*warm-up*) sob alta carga (`dados/e8_warmup.csv`);
+    - dimensionamento iterativo do número de replicações $n$ pelo IC 95% (*t* de Student) até atingir a margem alvo $h \le 2{,}0\text{ ms}$ (`dados/e8_ic_iterativo.csv` e `figuras/e8_ic_iterativo.pdf`);
+    - teste de escalabilidade extrema com `c = 1000` servidores (`dados/e8_escala_1000.csv`).
+
+- `artigo/artigo.tex`: o artigo em LaTeX com a fundamentação (incluindo intervalos de confiança com *t* de Student e dimensionamento iterativo de $n$) e os resultados dos experimentos.

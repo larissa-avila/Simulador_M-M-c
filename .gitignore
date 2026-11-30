@@ -1,0 +1,18 @@
+# Binarios e artefatos de compilacao
+simulador/*.exe
+simulador/mmc
+simulador/mmc_exp
+simulador/output/
+
+# IDEs e ambiente Python
+.vscode/
+__pycache__/
+*.pyc
+
+# Artefatos auxiliares de LaTeX
+artigo/*.aux
+artigo/*.log
+artigo/*.out
+artigo/*.toc
+artigo/*.bbl
+artigo/*.blg
