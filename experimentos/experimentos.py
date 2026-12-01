@@ -35,16 +35,20 @@ COR = ["#257de0", "#f47230", "#00b894"]   # azul, laranja, verde-água
 TEORIA = "#333333"
 plt.rcParams.update({
     "font.family": "serif",
-    "font.size": 10,
+    "font.size": 9.2,
+    "axes.labelsize": 9.2,
+    "xtick.labelsize": 8.2,
+    "ytick.labelsize": 8.2,
     "axes.spines.top": False,
     "axes.spines.right": False,
     "axes.grid": True,
     "grid.color": "#dddddd",
     "grid.linewidth": 0.6,
-    "lines.linewidth": 1.8,
+    "lines.linewidth": 1.6,
     "legend.frameon": False,
-    "figure.figsize": (6.0, 3.6),
+    "figure.figsize": (4.0, 2.55),
     "savefig.bbox": "tight",
+    "savefig.pad_inches": 0.04,
 })
 
 semente_global = [1000]
@@ -211,12 +215,12 @@ def exp2_rho(T=100_000, n_rep=10):
     for i, c in enumerate([1, 2, 4]):
         d = res[res.c == c]
         ax.plot(d.rho, d.EW_norm_teo, color=COR[i], label=f"c = {c}")
-        ax.errorbar(d.rho, d.EW_norm, yerr=d.EW_ic / d.s, fmt="o", ms=4,
+        ax.errorbar(d.rho, d.EW_norm, yerr=d.EW_ic / d.s, fmt="o", ms=3.5,
                     color=COR[i], capsize=2, lw=1)
     ax.set_xlabel(r"Ocupação por servidor ($\rho$)")
     ax.set_ylabel(r"$E[W]\,/\,E[S]$")
     ax.set_yscale("log")
-    ax.legend(title="Linhas: teoria | pontos: simulação (IC 95%)", title_fontsize=8, fontsize=9)
+    ax.legend(title="Linhas: teoria | pontos: sim.", title_fontsize=7.5, fontsize=8)
     fig.savefig(os.path.join(FIG, "e2_ew_rho.pdf"))
     plt.close(fig)
 
@@ -225,11 +229,11 @@ def exp2_rho(T=100_000, n_rep=10):
     for i, c in enumerate([1, 2, 4]):
         d = res[res.c == c]
         ax.plot(d.rho, d.Pespera_teo, color=COR[i], label=f"c = {c}")
-        ax.errorbar(d.rho, d.Pespera, yerr=d.Pespera_ic, fmt="o", ms=4,
+        ax.errorbar(d.rho, d.Pespera, yerr=d.Pespera_ic, fmt="o", ms=3.5,
                     color=COR[i], capsize=2, lw=1)
     ax.set_xlabel(r"Ocupação por servidor ($\rho$)")
     ax.set_ylabel("Probabilidade de esperar")
-    ax.legend(title="Linhas: teoria | pontos: simulação", title_fontsize=8, fontsize=9)
+    ax.legend(title="Linhas: teoria | pontos: sim.", title_fontsize=7.5, fontsize=8)
     fig.savefig(os.path.join(FIG, "e2_pespera_rho.pdf"))
     plt.close(fig)
     return res
@@ -259,20 +263,20 @@ def exp3_escala(T=100_000, n_rep=10, c=4):
     res = pd.DataFrame(linhas)
     res.to_csv(os.path.join(DADOS, "e3_escala.csv"), index=False)
 
-    fig, axs = plt.subplots(1, 2, figsize=(7.2, 3.4), sharex=True)
+    fig, axs = plt.subplots(1, 2, figsize=(6.8, 2.65), sharex=True)
     ordem = ["4 filas M/M/1 separadas", "M/M/4 fila única", "M/M/1 rápido"]
     for i, nome in enumerate(ordem):
         d = res[res.config == nome]
         for ax, met in zip(axs, ["EW", "EWq"]):
             ax.plot(d.rho, d[met + "_teo"], color=COR[i], label=nome)
-            ax.errorbar(d.rho, d[met], yerr=d[met + "_ic"], fmt="o", ms=3.5,
+            ax.errorbar(d.rho, d[met], yerr=d[met + "_ic"], fmt="o", ms=3.2,
                         color=COR[i], capsize=2, lw=1)
     axs[0].set_ylabel("Tempo médio no sistema $E[W]$")
     axs[1].set_ylabel("Tempo médio na fila $E[W_q]$")
     for ax in axs:
         ax.set_xlabel(r"Ocupação ($\rho$)")
         ax.set_yscale("log")
-    axs[0].legend(fontsize=8, loc="upper left")
+    axs[0].legend(fontsize=7.8, loc="upper left")
     fig.tight_layout()
     fig.savefig(os.path.join(FIG, "e3_escala.pdf"))
     plt.close(fig)
@@ -300,23 +304,23 @@ def exp4_dimensionamento(T=2_000_000, n_rep=20):
     res = pd.DataFrame(linhas)
     res.to_csv(os.path.join(DADOS, "e4_dimensionamento.csv"), index=False)
 
-    fig, axs = plt.subplots(1, 2, figsize=(7.2, 3.2))
+    fig, axs = plt.subplots(1, 2, figsize=(6.8, 2.65))
     axs[0].plot(res.c, res.EWq_teo, color=COR[0], label="teoria")
-    axs[0].errorbar(res.c, res.EWq, yerr=res.EWq_ic, fmt="o", ms=4, color=COR[0],
+    axs[0].errorbar(res.c, res.EWq, yerr=res.EWq_ic, fmt="o", ms=3.5, color=COR[0],
                     capsize=2, lw=1, label="simulação")
     axs[0].axhline(20.0, color=TEORIA, ls="--", lw=1)
-    axs[0].text(14.9, 22.0, "meta SLA: 20 ms", ha="right", fontsize=8)
+    axs[0].text(14.9, 22.5, "meta SLA: 20 ms", ha="right", fontsize=7.8)
     axs[0].set_yscale("log")
     axs[0].set_ylabel("Espera média na fila (ms)")
     axs[1].plot(res.c, 100 * res.rho_teo, color=COR[1], label="ocupação")
     axs[1].plot(res.c, 100 * res.Pespera_teo, color=COR[2], label="P(esperar)")
-    axs[1].errorbar(res.c, 100 * res.rho, yerr=100 * res.rho_ic, fmt="o", ms=4,
+    axs[1].errorbar(res.c, 100 * res.rho, yerr=100 * res.rho_ic, fmt="o", ms=3.5,
                     color=COR[1], capsize=2, lw=1)
-    axs[1].errorbar(res.c, 100 * res.Pespera, yerr=100 * res.Pespera_ic, fmt="o", ms=4,
+    axs[1].errorbar(res.c, 100 * res.Pespera, yerr=100 * res.Pespera_ic, fmt="o", ms=3.5,
                     color=COR[2], capsize=2, lw=1)
     axs[1].set_ylabel("%")
-    axs[1].legend(fontsize=8)
-    axs[0].legend(fontsize=8)
+    axs[1].legend(fontsize=7.8)
+    axs[0].legend(fontsize=7.8)
     for ax in axs:
         ax.set_xlabel("Número de workers (c)")
         ax.set_xticks(range(9, 16))
@@ -346,20 +350,20 @@ def exp5_convergencia(n_rep=30):
     res = pd.DataFrame(linhas)
     res.to_csv(os.path.join(DADOS, "e5_convergencia.csv"), index=False)
 
-    fig, axs = plt.subplots(1, 2, figsize=(7.2, 3.2))
+    fig, axs = plt.subplots(1, 2, figsize=(6.8, 2.65))
     for i, rho in enumerate([0.5, 0.9]):
         d = res[res.rho == rho]
         axs[0].errorbar(d["T"], d.EN / d.EN_teo, yerr=d.EN_ic / d.EN_teo, fmt="o-",
-                        ms=4, color=COR[i], capsize=2, lw=1.2, label=rf"$\rho$ = {rho}")
-        axs[1].plot(d["T"], d.ic_rel, "o-", ms=4, color=COR[i], label=rf"$\rho$ = {rho}")
+                        ms=3.5, color=COR[i], capsize=2, lw=1.2, label=rf"$\rho$ = {rho}")
+        axs[1].plot(d["T"], d.ic_rel, "o-", ms=3.5, color=COR[i], label=rf"$\rho$ = {rho}")
     axs[0].axhline(1.0, color=TEORIA, ls="--", lw=1)
     axs[0].set_ylabel(r"$E[N]$ simulado / teórico")
-    axs[1].set_ylabel("Meia-largura do IC 95% (% do teórico)")
+    axs[1].set_ylabel("Meia-largura do IC 95% (%)")
     axs[1].set_yscale("log")
     for ax in axs:
         ax.set_xscale("log")
         ax.set_xlabel("Tempo de simulação T")
-        ax.legend(fontsize=8)
+        ax.legend(fontsize=7.8)
     fig.tight_layout()
     fig.savefig(os.path.join(FIG, "e5_convergencia.pdf"))
     plt.close(fig)
@@ -382,13 +386,14 @@ def exp6_distribuicao(T=100_000, n_rep=30):
     # teste qui-quadrado aproximado: compara proporções de tempo (indicativo)
     fig, ax = plt.subplots()
     n = np.arange(nmax)
-    ax.bar(n, p_sim, width=0.7, color=COR[0], label="simulação", zorder=2)
-    ax.plot(n, p_teo, "o", color=TEORIA, ms=4, label="teoria", zorder=3)
-    ax.axvline(c - 0.5, color="#999999", ls=":", lw=1)
-    ax.text(c + 1.5, p_sim.max() * 0.97, "à direita da linha pontilhada,\ntodos os servidores estão ocupados", fontsize=8, va="top")
-    ax.set_xlabel("Número de clientes no sistema (n)")
-    ax.set_ylabel("P(N = n)")
-    ax.legend(fontsize=9)
+    ax.bar(n, p_sim, width=0.72, color=COR[0], label="simulação", zorder=2)
+    ax.plot(n, p_teo, "o", color=TEORIA, ms=3.2, label="teoria", zorder=3)
+    ax.axvline(c - 0.5, color="#888888", ls=":", lw=1)
+    ax.text(6.8, p_sim.max() * 0.62, "todos os servidores\nocupados ($n \\geq c$)",
+            fontsize=7.3, va="top", color="#444444")
+    ax.set_xlabel("Clientes no sistema ($n$)")
+    ax.set_ylabel("$P(N = n)$")
+    ax.legend(fontsize=8, loc="upper right")
     fig.savefig(os.path.join(FIG, "e6_distribuicao.pdf"))
     plt.close(fig)
     erro_max = np.abs(p_sim - p_teo).max()
@@ -399,17 +404,17 @@ def exp6_distribuicao(T=100_000, n_rep=30):
 def exp7_trajetoria():
     print("E7: trajetória de N(t)")
     lam, c = 1.0, 3
-    fig, axs = plt.subplots(2, 1, figsize=(6.4, 4.2), sharex=True)
+    fig, axs = plt.subplots(2, 1, figsize=(4.0, 3.0), sharex=True)
     for ax, rho, cor in zip(axs, [0.5, 0.9], COR[:2]):
         s = rho * c / lam
         _, _, tr = simular(1 / lam, s, c, 200, semente=7, trace=True)
         t = np.concatenate([[0], tr[:, 0]])
         nn = np.concatenate([[0], tr[:, 1]])
-        ax.step(t, nn, where="post", color=cor, lw=1.2)
-        ax.axhline(c, color="#999999", ls=":", lw=1)
-        ax.text(201, c, "c", va="center", fontsize=8, color="#666666")
-        ax.set_ylabel("N(t)")
-        ax.set_title(rf"$\rho$ = {rho}", fontsize=9, loc="left")
+        ax.step(t, nn, where="post", color=cor, lw=1.0)
+        ax.axhline(c, color="#888888", ls=":", lw=1)
+        ax.text(201, c, "$c$", va="center", fontsize=7.8, color="#555555")
+        ax.set_ylabel("$N(t)$")
+        ax.set_title(rf"$\rho$ = {rho}", fontsize=8.5, loc="left", pad=2)
     axs[1].set_xlabel("Tempo")
     axs[1].set_xlim(0, 200)
     fig.tight_layout()
@@ -451,19 +456,19 @@ def exp8_warmup_ic_escala():
 
     fig, ax = plt.subplots()
     ax.axvspan(0.0, T_aquec_escolhido, color="#f47230", alpha=0.10,
-               label=f"Descarte com folga ($T_{{\\mathrm{{aquec}}}} = {int(T_aquec_escolhido)}$ ms)")
-    ax.plot(t_k3, mm_k3, color="#aaaaaa", lw=1.0, label="Média móvel ($k = 3$, janela 7)")
-    ax.plot(t_k25, mm_k25, color=COR[2], lw=2.0, label="Média móvel ($k = 25$, janela 51)")
-    ax.axhline(teo_w["EN"], color=TEORIA, ls="--", lw=1.1,
-               label=f"$E[N]$ teórico = {teo_w['EN']:.2f}")
-    ax.axvline(t_joelho, color=COR[1], ls="--", lw=1.2)
-    ax.text(t_joelho + 500, teo_w["EN"] * 0.52, f"joelho $\\approx {int(t_joelho)}$ ms",
-            fontsize=8.5, color="#b84a14")
-    ax.set_xlabel(f"Tempo simulado $t$ (ms) — média de $m = {m_tr}$ replicações")
-    ax.set_ylabel("Clientes no sistema $\\bar{N}(t)$")
+               label=f"Descarte ($T_{{\\mathrm{{aquec}}}} = {int(T_aquec_escolhido)}$ ms)")
+    ax.plot(t_k3, mm_k3, color="#aaaaaa", lw=0.9, label="Média móvel ($k = 3$)")
+    ax.plot(t_k25, mm_k25, color=COR[2], lw=1.8, label="Média móvel ($k = 25$)")
+    ax.axhline(teo_w["EN"], color=TEORIA, ls="--", lw=1.0,
+               label=f"$E[N]$ teór. = {teo_w['EN']:.2f}")
+    ax.axvline(t_joelho, color=COR[1], ls="--", lw=1.1)
+    ax.text(t_joelho + 600, teo_w["EN"] * 0.56, f"joelho $\\approx {int(t_joelho)}$ ms",
+            fontsize=7.6, color="#b84a14")
+    ax.set_xlabel(f"Tempo $t$ (ms) — $m = {m_tr}$ replicações")
+    ax.set_ylabel("Clientes $\\bar{N}(t)$")
     ax.set_xlim(0.0, T_tr)
     ax.set_ylim(0.0, teo_w["EN"] * 1.28)
-    ax.legend(fontsize=8, loc="lower right")
+    ax.legend(fontsize=7.2, loc="lower right")
     fig.tight_layout()
     fig.savefig(os.path.join(FIG, "e8_warmup_joelho.pdf"))
     plt.close(fig)
@@ -556,7 +561,7 @@ def exp8_warmup_ic_escala():
     res_ic = pd.DataFrame(etapas_ic)
     res_ic.to_csv(os.path.join(DADOS, "e8_ic_duas_fases.csv"), index=False)
 
-    fig, axs = plt.subplots(1, 2, figsize=(7.2, 3.2))
+    fig, axs = plt.subplots(1, 2, figsize=(6.8, 2.65))
     pos = np.arange(len(res_ic))
     rotulos = [f"{r.etapa}\n($m = {int(r.m)}$)" for _, r in res_ic.iterrows()]
 
@@ -564,32 +569,32 @@ def exp8_warmup_ic_escala():
     cores_etapa = [COR[1] if not r.atendeu_meta else COR[2] for _, r in res_ic.iterrows()]
     cores_etapa[0] = COR[0]
     for idx_r, r in res_ic.iterrows():
-        axs[0].errorbar(r.media, idx_r, xerr=r.h, fmt="o", ms=5,
-                        color=cores_etapa[idx_r], capsize=4, lw=1.6)
-    axs[0].axvline(teo_ic["EW"], color=TEORIA, ls="--", lw=1.1,
-                   label=f"$E[W]$ teórico = {teo_ic['EW']:.2f} ms")
+        axs[0].errorbar(r.media, idx_r, xerr=r.h, fmt="o", ms=4.5,
+                        color=cores_etapa[idx_r], capsize=3.5, lw=1.5)
+    axs[0].axvline(teo_ic["EW"], color=TEORIA, ls="--", lw=1.0,
+                   label=f"$E[W]$ teór. = {teo_ic['EW']:.2f} ms")
     axs[0].set_yticks(pos)
-    axs[0].set_yticklabels(rotulos, fontsize=8)
+    axs[0].set_yticklabels(rotulos, fontsize=7.8)
     axs[0].set_ylim(len(res_ic) - 0.55, -0.45)
     axs[0].set_xlabel("IC 95% para $E[W]$ (ms)")
-    axs[0].legend(fontsize=8, loc="best")
+    axs[0].legend(fontsize=7.5, loc="best")
 
     # Painel direito: meia-largura h obtida em cada etapa vs. h_meta
-    barras = axs[1].bar(pos, res_ic.h, width=0.48, color=cores_etapa, zorder=2)
-    axs[1].axhline(h_meta, color=TEORIA, ls="--", lw=1.1, zorder=3,
+    barras = axs[1].bar(pos, res_ic.h, width=0.46, color=cores_etapa, zorder=2)
+    axs[1].axhline(h_meta, color=TEORIA, ls="--", lw=1.0, zorder=3,
                    label=f"Meta $h_{{\\mathrm{{meta}}}} = {h_meta:.1f}$ ms")
     for b, (_, r) in zip(barras, res_ic.iterrows()):
         y_txt = b.get_height() * 0.72 if b.get_height() > h_meta * 1.3 else b.get_height() * 0.50
         axs[1].text(b.get_x() + b.get_width() / 2, y_txt,
                     f"$h = {r.h:.2f}$ ms\n($S = {r.S:.2f}$)",
-                    ha="center", va="center", fontsize=7.8, color="white", fontweight="bold", zorder=4)
+                    ha="center", va="center", fontsize=7.4, color="white", fontweight="bold", zorder=4)
     axs[1].set_xticks(pos)
     axs[1].set_xticklabels([f"Piloto\n(m={int(res_ic.iloc[0].m)})"] +
                            [f"Lote {k}\n(m={int(res_ic.iloc[k].m)})" for k in range(1, len(res_ic))],
-                           fontsize=8)
+                           fontsize=7.8)
     axs[1].set_ylim(0, max(res_ic.h.max() * 1.28, h_meta * 1.35))
     axs[1].set_ylabel("Meia-largura $h$ (ms)")
-    axs[1].legend(fontsize=8, loc="upper right")
+    axs[1].legend(fontsize=7.5, loc="upper right")
 
     fig.tight_layout()
     fig.savefig(os.path.join(FIG, "e8_ic_duas_fases.pdf"))
