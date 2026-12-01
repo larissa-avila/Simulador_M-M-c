@@ -45,8 +45,8 @@
 \setcounter{totalnumber}{4}
 \setcounter{dbltopnumber}{3}
 
-% as figuras ficam na pasta "figuras" (um nível acima ou na mesma pasta)
-\graphicspath{{../figuras/}{figuras/}}
+% prioriza figuras empilhadas (2x1) para duas colunas e usa figuras/ para as demais
+\graphicspath{{../figuras_2col/}{figuras_2col/}{../figuras/}{figuras/}}
 
 \newcommand{\E}{\mathrm{E}}
 
@@ -218,14 +218,14 @@ Para passar para $c$ servidores, trocamos a variável única de saída por um ve
 \label{tab:mudancas}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{tabularx}{\columnwidth}{@{} >{\raggedright\arraybackslash}p{1.95cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X @{}}
+\begin{tabularx}{\columnwidth}{@{} >{\raggedright\arraybackslash\hspace{0pt}}p{1.95cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X @{}}
 \toprule
 \textbf{Aspecto} & \textbf{M/M/1 original} & \textbf{M/M/$c$ adaptado}\\
 \midrule
 Saída do atendimento & Uma variável simples & Vetor dinâmico com $c$ posições\\
-Servidor livre & Sistema vazio (\texttt{fila == 0}) & Saída marcada como \texttt{INFINITY}\\
-Atender na chegada & Quando \texttt{fila == 0} & Quando \texttt{fila < c}\\
-Atender o próximo na saída & Quando \texttt{fila > 0} & Quando \texttt{fila >= c} após diminuir\\
+Servidor livre & Sistema vazio \mbox{(\texttt{fila == 0})} & Saída marcada como \texttt{INFINITY}\\
+Atender na chegada & Quando \mbox{\texttt{fila == 0}} & Quando \mbox{\texttt{fila < c}}\\
+Atender o próximo na saída & Quando \mbox{\texttt{fila > 0}} & Quando \mbox{\texttt{fila >= c}} após diminuir\\
 Ocupação média & Trabalho dividido por $T$ & Trabalho dividido por $T \cdot c$\\
 Funções novas & Nenhuma & \texttt{proximo\_\allowbreak servidor()} e \texttt{servidor\_\allowbreak livre()}\\
 \bottomrule
@@ -249,15 +249,14 @@ Um script em Python (\texttt{experimentos.py}) dispara as execuções do program
 
 Nos testes teóricos, fixamos a taxa de chegada em $\lambda=1$ e escolhemos o tempo médio de atendimento $1/\mu = \rho\,c/\lambda$ para acertar a ocupação desejada. Cada simulação rodou por $T=100.000$~u.t. quando não indicado o contrário, sempre começando vazia. A Tabela~\ref{tab:experimentos} mostra todos os cenários.
 
-\begin{table}[!htbp]
+\begin{table*}[!t]
 \centering
 \caption{Resumo dos experimentos realizados no estudo.}
 \label{tab:experimentos}
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabularx}{\columnwidth}{@{} c >{\raggedright\arraybackslash}p{1.85cm} >{\raggedright\arraybackslash}X c @{}}
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}} c l l c @{}}
 \toprule
-\textbf{Exp.} & \textbf{Objetivo} & \textbf{Configuração principal} & \textbf{$m$}\\
+\textbf{Exp.} & \textbf{Objetivo} & \textbf{Configuração principal} & \textbf{Replicações ($m$)}\\
 \midrule
 E1 & Validação & $c\in\{1,2,3,5,10\}$, $\rho\in\{0{,}5;\,0{,}8\}$ & 30\\
 E2 & Efeito da ocupação & $c\in\{1,2,4\}$, $\rho$ de 0,1 a 0,95 & 10\\
@@ -267,8 +266,8 @@ E5 & Convergência & $c=3$, $\rho\in\{0{,}5;\,0{,}9\}$, $T$ de $10^2$ a $10^6$ &
 E6 & Distribuição de $N$ & $c=3$, $\rho=0{,}8$ & 30\\
 E8 & Transiente, IC e $c=1000$ & Média móvel ($\rho=0{,}9$), IC em 2 fases ($h\le2$~ms) e $c=1000$ & 100--80 / 10+33 / 5\\
 \bottomrule
-\end{tabularx}
-\end{table}
+\end{tabular*}
+\end{table*}
 
 % ================================================================== RESULTADOS
 \section{Resultados e discussão}\label{sec:resultados}
@@ -348,12 +347,12 @@ Mantivemos a capacidade total fixa e a mesma chegada $\lambda=1$, testando três
 \end{itemize}
 As três opções têm a mesma ocupação $\rho$. A Figura~\ref{fig:escala} compara os resultados.
 
-\begin{figure*}[!tb]
+\begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.95\textwidth]{e3_escala.pdf}
-  \caption{E3: tempo médio no sistema (esquerda) e na fila (direita) para três formas de organizar a mesma capacidade. Escala logarítmica.}
+  \includegraphics[width=\columnwidth]{e3_escala.pdf}
+  \caption{E3: tempo médio no sistema (acima) e na fila (abaixo) para três formas de organizar a mesma capacidade. Escala logarítmica.}
   \label{fig:escala}
-\end{figure*}
+\end{figure}
 
 Usar filas separadas foi de longe a pior escolha. Com $\rho=0{,}8$, o tempo no sistema foi de 16,0~u.t., contra 5,6~u.t. na fila única: quase três vezes pior com os mesmos quatro servidores. Isso acontece porque um servidor pode ficar parado enquanto outra fila tem gente esperando. Na fila única isso não existe, motivo pelo qual bancos e aeroportos adotam fila compartilhada \citep{smith1981}.
 
@@ -385,12 +384,12 @@ Para trazer o modelo para um caso real da computação, simulamos um \emph{clust
 \end{tabular*}
 \end{table*}
 
-\begin{figure*}[!tb]
+\begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.95\textwidth]{e4_dimensionamento.pdf}
-  \caption{E4: espera média na fila (esquerda, escala logarítmica) e ocupação e probabilidade de espera (direita) em função do número de \emph{workers}.}
+  \includegraphics[width=\columnwidth]{e4_dimensionamento.pdf}
+  \caption{E4: espera média na fila (acima, escala logarítmica) e ocupação e probabilidade de espera (abaixo) em função do número de \emph{workers}.}
   \label{fig:dimensionamento}
-\end{figure*}
+\end{figure}
 
 Os primeiros \emph{workers} extras trazem um ganho enorme. Ir de 9 para 10 derruba a espera média na fila de 107,2~ms para 32,0~ms, uma queda de quase 70\%. Ir de 14 para 15 só reduz de 1,01~ms para 0,43~ms, enquanto a ocupação cai de 89\% para 53\% e quase metade dos servidores fica ociosa.
 
@@ -428,12 +427,12 @@ Como a simulação começa sempre vazia, as primeiras medições subestimam o es
 \end{tabular*}
 \end{table}
 
-\begin{figure*}[!tb]
+\begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.95\textwidth]{e5_convergencia.pdf}
-  \caption{E5: razão entre o $\E[N]$ simulado e o teórico (esquerda) e largura relativa do intervalo de confiança (direita) em função do tempo de simulação. Escalas logarítmicas no eixo horizontal.}
+  \includegraphics[width=\columnwidth]{e5_convergencia.pdf}
+  \caption{E5: razão entre o $\E[N]$ simulado e o teórico (acima) e largura relativa do intervalo de confiança (abaixo) em função do tempo de simulação. Escalas logarítmicas no eixo horizontal.}
   \label{fig:convergencia}
-\end{figure*}
+\end{figure}
 
 Com $\rho=0{,}5$, até rodadas curtas de 100~u.t. acertam a média sem viés, só com mais ruído. Com $\rho=0{,}9$, rodadas de 100~u.t. deram 33\% abaixo do valor real, e o intervalo de confiança nem alcançou a teoria. Isso acontece por causa do período transitório: o sistema leva tempo para encher até o nível normal de uso, e o começo vazio puxa a média para baixo. Aumentar $T$ dilui esse efeito e reduz a margem do IC na proporção $1/\sqrt{T}$ \citep{law2015}.
 
@@ -453,6 +452,14 @@ As barras simuladas e os pontos teóricos quase se sobrepõem, com diferença m�
 \subsection{E8 -- Remoção do transiente, IC em duas fases e escala ($c=1000$)}
 
 Quanto custa ignorar o começo vazio da simulação ou decidir na hora errada quando parar de rodar? Fizemos três testes extras para aplicar o diagnóstico do transiente, o critério de parada em duas fases e o teste de escala:
+
+\begin{figure}[!tb]
+  \centering
+  \includegraphics[width=\columnwidth]{e8_warmup_joelho.pdf}
+  \caption{E8a: média móvel de $\bar{N}(t)$ em $m=100$ replicações independentes ($c=3$, $\rho=0{,}90$), destacando o joelho em $t \approx 7.000$~ms e a região descartada com folga ($T_{\text{aquec}} = 20.000$~ms).}
+  \label{fig:warmup_joelho}
+\end{figure}
+
 \begin{enumerate}
   \item \textbf{Remoção do transiente por média móvel:} Sob $c=3$ e $\rho=0{,}90$ (chegadas a cada $20$~ms e atendimento de $54$~ms), tiramos a média de $N(t)$ em $m=100$ replicações sem descarte e suavizamos a curva com janelas centradas ($k=3$ e $k=25$). Como mostra a Figura~\ref{fig:warmup_joelho}, a subida rápida perde inclinação perto do joelho em $t \approx 7.000$~ms, o que justificou adotar $T_{\text{aquec}} = 20.000$~ms como corte com boa folga em cada replicação. Comparando 80 replicações com a mesma janela útil de $20.000$~ms, a execução sem descarte deu $\E[W]=185{,}69 \pm 14{,}32$~ms contra $201{,}07$~ms da teoria, um viés de $-7{,}6\%$ que deixou o valor real fora do IC ($[171{,}37;\,\allowbreak 200{,}01]$~ms). Ao descartar os primeiros $20.000$~ms em todas as replicações, a estimativa passou para $\E[W]=214{,}71 \pm 19{,}94$~ms ($[194{,}77;\,\allowbreak 234{,}64]$~ms), voltando a cobrir o valor teórico.
   \item \textbf{Critério de parada em duas fases:} Na API de \emph{checkout} com $c=11$ \emph{workers} ($120.000$~ms úteis após $T_{\text{aquec}}=10.000$~ms), buscamos margem $h_{\text{meta}} = 2{,}0$~ms para $\E[W]$ com 95\% de confiança. Na Fase~1, um piloto de $m_0=10$ replicações deu $\bar{\bar{x}}=174{,}56$~ms, $S_0=5{,}63$~ms e $h=4{,}03$~ms ($t_{0{,}975;9}=2{,}262$). Partindo de $z=1{,}960$ ($m=31$), a iteração de ponto fixo estabilizou na quarta tentativa ($31 \to \allowbreak 34 \to \allowbreak 33 \to \allowbreak 33$) e recomendou $m=33$ replicações. Na Fase~2, rodamos um lote inteiramente novo de $m=33$ replicações com sementes inéditas, sem reaproveitar o piloto, obtendo $S=5{,}36$~ms e $h=1{,}90$~ms ($t_{0{,}975;32}=\allowbreak 2{,}037 \le \allowbreak 2{,}0$~ms) já no primeiro lote, com IC final $\E[W]=172{,}92 \pm 1{,}90$~ms ($[171{,}02;\,\allowbreak 174{,}82]$~ms) sobre os $173{,}06$~ms teóricos (Figura~\ref{fig:ic_duas_fases}).
@@ -461,17 +468,10 @@ Quanto custa ignorar o começo vazio da simulação ou decidir na hora errada qu
 
 \begin{figure}[!htbp]
   \centering
-  \includegraphics[width=\columnwidth]{e8_warmup_joelho.pdf}
-  \caption{E8a: média móvel de $\bar{N}(t)$ em $m=100$ replicações independentes ($c=3$, $\rho=0{,}90$), destacando o joelho em $t \approx 7.000$~ms e a região descartada com folga ($T_{\text{aquec}} = 20.000$~ms).}
-  \label{fig:warmup_joelho}
-\end{figure}
-
-\begin{figure*}[!tb]
-  \centering
-  \includegraphics[width=0.95\textwidth]{e8_ic_duas_fases.pdf}
-  \caption{E8b: procedimento em duas fases para $\E[W]$ na API de \emph{checkout} ($c=11$). À esquerda, intervalos de 95\% do piloto ($m_0=10$) e do lote novo ($m=33$) frente ao valor teórico; à direita, queda da meia-largura $h$ abaixo da meta $h_{\text{meta}} = 2{,}0$~ms.}
+  \includegraphics[width=\columnwidth]{e8_ic_duas_fases.pdf}
+  \caption{E8b: procedimento em duas fases para $\E[W]$ na API de \emph{checkout} ($c=11$). Acima, intervalos de 95\% do piloto ($m_0=10$) e do lote novo ($m=33$) frente ao valor teórico; abaixo, queda da meia-largura $h$ abaixo da meta $h_{\text{meta}} = 2{,}0$~ms.}
   \label{fig:ic_duas_fases}
-\end{figure*}
+\end{figure}
 
 \subsection{Limitações}
 
@@ -480,8 +480,6 @@ Vale apontar duas limitações do simulador atual:
   \item O gerador \texttt{rand()} da biblioteca padrão C muda de qualidade conforme o compilador \citep{park1988}; em estudos mais pesados, vale trocar por um gerador como Mersenne Twister ou \texttt{xoshiro256**}.
   \item O modelo supõe servidores iguais, fila infinita e clientes que nunca desistem, enquanto APIs reais têm máquinas diferentes, limite de fila e \emph{timeouts}.
 \end{itemize}
-
-\FloatBarrier
 
 % ================================================================== CONCLUSÃO
 \section{Conclusão}\label{sec:conclusao}

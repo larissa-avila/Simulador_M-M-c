@@ -23,8 +23,10 @@ import matplotlib.pyplot as plt
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SIM = os.path.join(RAIZ, "simulador", "mmc_exp.exe" if os.name == "nt" else "mmc_exp")
 FIG = os.path.join(RAIZ, "figuras")
+FIG2 = os.path.join(RAIZ, "figuras_2col")
 DADOS = os.path.join(RAIZ, "dados")
 os.makedirs(FIG, exist_ok=True)
+os.makedirs(FIG2, exist_ok=True)
 os.makedirs(DADOS, exist_ok=True)
 
 COLUNAS = ["rho", "EN", "EW", "ENq", "EWq", "Pespera", "lambda_obs",
@@ -467,6 +469,7 @@ def exp8_warmup_ic_escala():
     ax.set_xlabel(f"Tempo $t$ (ms) — $m = {m_tr}$ replicações")
     ax.set_ylabel("Clientes $\\bar{N}(t)$")
     ax.set_xlim(0.0, T_tr)
+    ax.set_xticks([0, 7000, 15000, 20000, 28000, 35000])
     ax.set_ylim(0.0, teo_w["EN"] * 1.28)
     ax.legend(fontsize=7.2, loc="lower right")
     fig.tight_layout()
@@ -615,6 +618,99 @@ def exp8_warmup_ic_escala():
     return res_w, res_ic, res_1k
 
 
+def gerar_figuras_2col():
+    """Gera variantes 2x1 verticais em figuras_2col/ para o layout em duas colunas."""
+    res = pd.read_csv(os.path.join(DADOS, "e3_escala.csv"))
+    fig, axs = plt.subplots(2, 1, figsize=(3.9, 3.85), sharex=True)
+    ordem = ["4 filas M/M/1 separadas", "M/M/4 fila única", "M/M/1 rápido"]
+    for i, nome in enumerate(ordem):
+        d = res[res.config == nome]
+        for ax, met in zip(axs, ["EW", "EWq"]):
+            ax.plot(d.rho, d[met + "_teo"], color=COR[i], label=nome)
+            ax.errorbar(d.rho, d[met], yerr=d[met + "_ic"], fmt="o", ms=3.2, color=COR[i], capsize=2, lw=1)
+    axs[0].set_ylabel("Tempo no sistema $E[W]$")
+    axs[1].set_ylabel("Tempo na fila $E[W_q]$")
+    axs[1].set_xlabel(r"Ocupação por servidor ($\rho$)")
+    for ax in axs:
+        ax.set_yscale("log")
+    axs[0].legend(fontsize=7.6, loc="upper left")
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIG2, "e3_escala.pdf"))
+    plt.close(fig)
+
+    res = pd.read_csv(os.path.join(DADOS, "e4_dimensionamento.csv"))
+    fig, axs = plt.subplots(2, 1, figsize=(3.9, 3.75), sharex=True)
+    axs[0].plot(res.c, res.EWq_teo, color=COR[0], label="teoria")
+    axs[0].errorbar(res.c, res.EWq, yerr=res.EWq_ic, fmt="o", ms=3.5, color=COR[0], capsize=2, lw=1, label="simulação")
+    axs[0].axhline(20.0, color=TEORIA, ls="--", lw=1)
+    axs[0].text(14.9, 13.5, "meta SLA: 20 ms", ha="right", va="top", fontsize=7.5)
+    axs[0].set_yscale("log")
+    axs[0].set_ylabel("Espera na fila (ms)")
+    axs[0].legend(fontsize=7.6, loc="upper right")
+    axs[1].plot(res.c, 100 * res.rho_teo, color=COR[1], label="ocupação")
+    axs[1].plot(res.c, 100 * res.Pespera_teo, color=COR[2], label="P(esperar)")
+    axs[1].errorbar(res.c, 100 * res.rho, yerr=100 * res.rho_ic, fmt="o", ms=3.5, color=COR[1], capsize=2, lw=1)
+    axs[1].errorbar(res.c, 100 * res.Pespera, yerr=100 * res.Pespera_ic, fmt="o", ms=3.5, color=COR[2], capsize=2, lw=1)
+    axs[1].set_ylabel("Porcentagem (%)")
+    axs[1].set_xlabel("Número de workers ($c$)")
+    axs[1].set_xticks(range(9, 16))
+    axs[1].legend(fontsize=7.6, loc="upper right")
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIG2, "e4_dimensionamento.pdf"))
+    plt.close(fig)
+
+    res = pd.read_csv(os.path.join(DADOS, "e5_convergencia.csv"))
+    fig, axs = plt.subplots(2, 1, figsize=(3.9, 3.75), sharex=True)
+    for i, rho in enumerate([0.5, 0.9]):
+        d = res[res.rho == rho]
+        axs[0].errorbar(d["T"], d.EN / d.EN_teo, yerr=d.EN_ic / d.EN_teo, fmt="o-", ms=3.5, color=COR[i], capsize=2, lw=1.2, label=rf"$\rho$ = {rho}")
+        axs[1].plot(d["T"], d.ic_rel, "o-", ms=3.5, color=COR[i], label=rf"$\rho$ = {rho}")
+    axs[0].axhline(1.0, color=TEORIA, ls="--", lw=1)
+    axs[0].set_ylabel(r"$E[N]$ sim. / teórico")
+    axs[1].set_ylabel("Meia-largura IC (%)")
+    axs[1].set_yscale("log")
+    axs[1].set_xscale("log")
+    axs[1].set_xlabel("Tempo de simulação $T$")
+    axs[0].legend(fontsize=7.6, loc="lower right")
+    axs[1].legend(fontsize=7.6, loc="upper right")
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIG2, "e5_convergencia.pdf"))
+    plt.close(fig)
+
+    res_ic = pd.read_csv(os.path.join(DADOS, "e8_ic_duas_fases.csv"))
+    teo_ic = teoria_mmc(1 / 20.0, 1 / 160.0, 11)
+    h_meta = 2.0
+    fig, axs = plt.subplots(2, 1, figsize=(3.9, 3.85))
+    pos = np.arange(len(res_ic))
+    rotulos = [f"Piloto\n($m = {int(res_ic.iloc[0].m)}$)"] + [f"Lote {k}\n($m = {int(res_ic.iloc[k].m)}$)" for k in range(1, len(res_ic))]
+    if len(res_ic) == 2:
+        rotulos[1] = f"Lote novo\n($m = {int(res_ic.iloc[1].m)}$)"
+    cores_etapa = [COR[1] if not r.atendeu_meta else COR[2] for _, r in res_ic.iterrows()]
+    cores_etapa[0] = COR[0]
+    for idx_r, r in res_ic.iterrows():
+        axs[0].errorbar(r.media, idx_r, xerr=r.h, fmt="o", ms=4.5, color=cores_etapa[idx_r], capsize=3.5, lw=1.5)
+    axs[0].axvline(teo_ic["EW"], color=TEORIA, ls="--", lw=1.0, label=f"$E[W]$ teór. = {teo_ic['EW']:.2f} ms")
+    axs[0].set_yticks(pos)
+    axs[0].set_yticklabels(rotulos, fontsize=7.8)
+    axs[0].set_ylim(len(res_ic) - 0.50, -0.50)
+    axs[0].set_xlabel("IC 95% para $E[W]$ (ms)")
+    axs[0].legend(fontsize=7.5, loc="upper right")
+    barras = axs[1].bar(pos, res_ic.h, width=0.42, color=cores_etapa, zorder=2)
+    axs[1].axhline(h_meta, color=TEORIA, ls="--", lw=1.0, zorder=3, label=f"Meta $h_{{\\mathrm{{meta}}}} = {h_meta:.1f}$ ms")
+    for b, (_, r) in zip(barras, res_ic.iterrows()):
+        y_txt = b.get_height() * 0.72 if b.get_height() > h_meta * 1.3 else b.get_height() * 0.50
+        axs[1].text(b.get_x() + b.get_width() / 2, y_txt, f"$h = {r.h:.2f}$ ms\n($S = {r.S:.2f}$)",
+                    ha="center", va="center", fontsize=7.3, color="white", fontweight="bold", zorder=4)
+    axs[1].set_xticks(pos)
+    axs[1].set_xticklabels([r.replace("\n", " ") for r in rotulos], fontsize=7.8)
+    axs[1].set_ylim(0, max(res_ic.h.max() * 1.25, h_meta * 1.35))
+    axs[1].set_ylabel("Meia-largura $h$ (ms)")
+    axs[1].legend(fontsize=7.5, loc="upper right")
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIG2, "e8_ic_duas_fases.pdf"))
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     e1 = exp1_validacao()
     e2 = exp2_rho()
@@ -624,6 +720,7 @@ if __name__ == "__main__":
     e6 = exp6_distribuicao()
     exp7_trajetoria()
     e8_w, e8_ic, e8_1k = exp8_warmup_ic_escala()
+    gerar_figuras_2col()
     print("\nResumo E6: maior diferença |P_sim - P_teo| =", round(e6["erro_max"], 5))
     ult = e8_ic.iloc[-1]
     print("Resumo E8 (IC duas fases): etapas =", len(e8_ic),
