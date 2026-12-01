@@ -527,40 +527,4 @@ Poisson arrivals see time averages.
 
 \end{thebibliography}
 
-% ================================================================== APÊNDICE
-\appendix
-\section{Trecho principal do simulador M/M/$c$}\label{ap:codigo}
-
-O código completo (\texttt{mmc.c}), a versão experimental (\texttt{mmc\_exp.c}) e o script de experimentos (\texttt{experimentos.py}) acompanham este artigo. A seguir, o laço principal da simulação, com os cálculos de áreas omitidos para facilitar a leitura.
-
-\begin{lstlisting}
-while(tempo_decorrido < tempo_simulacao){
-    int s = proximo_servidor(saida_cliente, c);     // quem termina primeiro
-    tempo_decorrido = min(chegada_cliente, saida_cliente[s]);
-
-    if(tempo_decorrido == chegada_cliente){         // CHEGADA
-        if(fila < c){                               // há servidor livre
-            int livre = servidor_livre(saida_cliente, c);
-            saida_cliente[livre] = tempo_decorrido +
-                (-1.0/media_atendimento) * log(aleatorio());
-            soma_atendimentos += saida_cliente[livre] - tempo_decorrido;
-        }
-        fila++;
-        chegada_cliente = tempo_decorrido +
-            (-1.0/intervalo_chegadas) * log(aleatorio());
-        /* ... atualização das áreas de E[N] e das chegadas ... */
-    }else{                                          // SAÍDA do servidor s
-        fila--;
-        if(fila >= c){                              // alguém estava esperando
-            saida_cliente[s] = tempo_decorrido +
-                (-1.0/media_atendimento) * log(aleatorio());
-            soma_atendimentos += saida_cliente[s] - tempo_decorrido;
-        }else{
-            saida_cliente[s] = INFINITY;            // servidor fica livre
-        }
-        /* ... atualização das áreas de E[N] e das saídas ... */
-    }
-}
-\end{lstlisting}
-
 \end{document}
