@@ -285,9 +285,9 @@ def exp3_escala(T=100_000, n_rep=10, c=4):
     return res
 
 
-# ================================================================ E4: dimensionamento (API de Checkout - Black Friday)
+# ================================================================ E4: dimensionamento (Venda de ingressos - Vingadores: Doomsday)
 def exp4_dimensionamento(T=2_000_000, n_rep=20):
-    print("E4: dimensionamento (cluster API de Checkout, Black Friday)")
+    print("E4: dimensionamento (venda de ingressos - estreia de Vingadores: Doomsday)")
     media_cheg = 20.0   # 1 requisição a cada 20 ms (lambda = 50 req/s)
     media_atend = 160.0 # 160 ms por transação em cada worker -> carga a = 8 Erlangs
     lam, mu = 1 / media_cheg, 1 / media_atend
@@ -496,7 +496,7 @@ def exp8_warmup_ic_escala():
     res_w.to_csv(os.path.join(DADOS, "e8_warmup.csv"), index=False)
 
     # --- 8b: Critério de parada em duas fases para margem h_meta (Raj Jain, cap. 25) ---
-    # Cenário da API de Checkout (c = 11 workers, media_cheg = 20 ms, media_atend = 160 ms)
+    # Cenário da venda de ingressos de Vingadores: Doomsday (c = 11 workers, media_cheg = 20 ms, media_atend = 160 ms)
     mc_ic, ma_ic, c_ic = 20.0, 160.0, 11
     T_ic, Ta_ic = 130_000.0, 10_000.0
     teo_ic = teoria_mmc(1 / mc_ic, 1 / ma_ic, c_ic)

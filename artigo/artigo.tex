@@ -51,7 +51,7 @@ validação, efeito da ocupação e dimensionamento de servidores}}
 % ================================================================== RESUMO
 \begin{abstract}
 \noindent
-Neste trabalho, foi adaptado um simulador de eventos discretos em C, feito originalmente para a fila M/M/1, para o modelo M/M/$c$ com $c$ servidores iguais e uma fila só. A principal mudança foi trocar a variável única de saída por um vetor dinâmico com um horário de término para cada servidor, usando infinito para indicar quem está livre. Também passou-se a acumular a ocupação de forma exata entre os eventos e foi incluído um tempo opcional de aquecimento para descartar o início da simulação. O programa foi testado em oito experimentos, sempre com replicações independentes e intervalos de confiança de 95\% pela distribuição $t$ de Student: validação com a fórmula de Erlang C, efeito da ocupação, economia de escala, dimensionamento de \emph{workers} para uma API de \emph{checkout}, convergência com o tempo, distribuição de $N$, remoção do transiente por média móvel com dimensionamento de replicações em duas fases e um teste grande com $c=1000$ servidores. Em 59 dos 60 casos de validação, o valor teórico ficou dentro do intervalo de confiança, com erro abaixo de 1\% para $\E[N]$ e $\E[W]$. A Lei de Little fechou em todas as rodadas. Os testes mostraram ainda que a espera explode perto de $\rho=1$, que uma fila única rende muito mais que filas separadas e que descartar o transiente inicial evita subestimar a espera em $-7{,}6\%$ sob carga alta, recuperando a cobertura do intervalo de confiança.
+Neste trabalho, foi adaptado um simulador de eventos discretos em C, feito originalmente para a fila M/M/1, para o modelo M/M/$c$ com $c$ servidores iguais e uma fila só. A principal mudança foi trocar a variável única de saída por um vetor dinâmico com um horário de término para cada servidor, usando infinito para indicar quem está livre. Também passou-se a acumular a ocupação de forma exata entre os eventos e foi incluído um tempo opcional de aquecimento para descartar o início da simulação. O programa foi testado em oito experimentos, sempre com replicações independentes e intervalos de confiança de 95\% pela distribuição $t$ de Student: validação com a fórmula de Erlang C, efeito da ocupação, economia de escala, dimensionamento de \emph{workers} na venda on-line de ingressos para a estreia de \emph{Vingadores: Doomsday}, convergência com o tempo, distribuição de $N$, remoção do transiente por média móvel com dimensionamento de replicações em duas fases e um teste grande com $c=1000$ servidores. Em 59 dos 60 casos de validação, o valor teórico ficou dentro do intervalo de confiança, com erro abaixo de 1\% para $\E[N]$ e $\E[W]$. A Lei de Little fechou em todas as rodadas. Os testes mostraram ainda que a espera explode perto de $\rho=1$, que uma fila única rende muito mais que filas separadas e que descartar o transiente inicial evita subestimar a espera em $-7{,}6\%$ sob carga alta, recuperando a cobertura do intervalo de confiança.
 
 \vspace{0.5em}
 \noindent\textbf{Palavras-chave:} teoria das filas; M/M/$c$; simulação de eventos discretos; Lei de Little; Erlang C; intervalo de confiança.
@@ -61,7 +61,7 @@ Neste trabalho, foi adaptado um simulador de eventos discretos em C, feito origi
 
 \section{Introdução}
 
-Filas surgem sempre que a demanda por um serviço, em algum momento, supera a capacidade disponível para atendê-la. O fenômeno aparece em caixas de supermercado, balcões bancários e centrais telefônicas, mas também, de forma menos visível, em servidores de aplicação, bancos de dados e APIs que processam milhares de requisições por segundo. Em todos esses casos, há um dilema econômico difícil de evitar: poucos atendentes produzem esperas longas, insatisfação e perda de usuários, enquanto recursos em excesso permanecem ociosos e consomem orçamento sem retorno. Em sistemas computacionais, o problema se agrava em picos de demanda, como os observados no comércio eletrônico durante a \emph{Black Friday}, quando poucos segundos de atraso no \emph{checkout} podem significar vendas perdidas. A teoria das filas, cujas origens remontam aos estudos de \citet{erlang1917} sobre o congestionamento de centrais telefônicas, oferece o ferramental matemático para quantificar esse compromisso e orientar decisões de dimensionamento \citep{gross2018, kleinrock1975}.
+Filas surgem sempre que a demanda por um serviço, em algum momento, supera a capacidade disponível para atendê-la. O fenômeno aparece em caixas de supermercado, balcões bancários e centrais telefônicas, mas também, de forma menos visível, em servidores de aplicação, bancos de dados e APIs que processam milhares de requisições por segundo. Em todos esses casos, há um dilema econômico difícil de evitar: poucos atendentes produzem esperas longas, insatisfação e perda de usuários, enquanto recursos em excesso permanecem ociosos e consomem orçamento sem retorno. Em sistemas computacionais, o problema se agrava em picos bruscos de acesso, como na abertura de vendas de ingressos para estreias muito disputadas no cinema --- a exemplo de \emph{Vingadores: Doomsday} ---, quando poucos segundos de lentidão na reserva de assentos geram desistências e perda de vendas. A teoria das filas, cujas origens remontam aos estudos de \citet{erlang1917} sobre o congestionamento de centrais telefônicas, oferece o ferramental matemático para quantificar esse compromisso e orientar decisões de dimensionamento \citep{gross2018, kleinrock1975}.
 
 Entre os modelos clássicos, destacam-se o M/M/1 e sua generalização M/M/$c$, descritos pela notação de \citet{kendall1953}. Neles, as chegadas e os tempos de atendimento seguem distribuição exponencial; no caso M/M/$c$, $c$ servidores idênticos atendem uma fila única. Ambos admitem solução analítica fechada: a fórmula de Erlang C fornece a probabilidade de um cliente precisar esperar e, a partir dela, obtêm-se o número médio de clientes e o tempo médio de permanência, quantidades ligadas entre si pela Lei de Little \citep{little1961}. Essas expressões, contudo, descrevem apenas o regime estacionário, ou seja, o comportamento médio de um sistema que opera por tempo indefinido.
 
@@ -69,7 +69,7 @@ A simulação computacional complementa a análise matemática, pois permite aco
 
 Neste trabalho, partiu-se de um simulador de eventos discretos para a fila M/M/1, desenvolvido em linguagem C durante as aulas, que sorteia intervalos exponenciais, avança o relógio de evento em evento e estima a ocupação do servidor, o número médio de clientes, o tempo médio de permanência e o erro da Lei de Little. Esse simulador foi adaptado para o modelo M/M/$c$ com a substituição do instante único de término de atendimento por um vetor com um instante por servidor, no qual servidores ociosos são marcados com valor infinito. Acrescentaram-se ainda a medição da ocupação ao longo de cada intervalo entre eventos, o descarte configurável de um período de aquecimento e o cálculo de métricas adicionais, como o tempo médio de espera na fila, a probabilidade de espera e a distribuição do número de clientes no sistema. As execuções foram automatizadas por um roteiro em Python, responsável por coordenar as replicações, calcular intervalos de confiança pela distribuição $t$ de Student e confrontar os resultados com as expressões analíticas.
 
-O estudo começa verificando se o simulador adaptado reproduz com precisão as previsões da fórmula de Erlang C, condição necessária para que os demais resultados sejam confiáveis. A etapa seguinte investiga como o tempo de resposta reage à medida que a ocupação dos servidores se aproxima da saturação e em que medida o aumento do número de servidores atenua esse efeito. Compara-se também o desempenho de três formas de organizar uma mesma capacidade total de atendimento: um único servidor mais rápido, vários servidores compartilhando uma fila única e vários servidores com filas independentes. Para aproximar a análise de uma situação prática, o simulador é aplicado ao dimensionamento do número de \emph{workers} de uma API de \emph{checkout} sujeita a um acordo de nível de serviço. Ao final dos experimentos, examina-se como o período de aquecimento, a duração das execuções e o número de replicações afetam a confiabilidade das estimativas, e avalia-se a escalabilidade do código em um cenário com mil servidores.
+O estudo começa verificando se o simulador adaptado reproduz com precisão as previsões da fórmula de Erlang C, condição necessária para que os demais resultados sejam confiáveis. A etapa seguinte investiga como o tempo de resposta reage à medida que a ocupação dos servidores se aproxima da saturação e em que medida o aumento do número de servidores atenua esse efeito. Compara-se também o desempenho de três formas de organizar uma mesma capacidade total de atendimento: um único servidor mais rápido, vários servidores compartilhando uma fila única e vários servidores com filas independentes. Para aproximar a análise de uma situação prática, o simulador é aplicado ao dimensionamento do número de \emph{workers} de uma plataforma de venda de ingressos de cinema na estreia de \emph{Vingadores: Doomsday}, sujeita a um acordo de nível de serviço. Ao final dos experimentos, examina-se como o período de aquecimento, a duração das execuções e o número de replicações afetam a confiabilidade das estimativas, e avalia-se a escalabilidade do código em um cenário com mil servidores.
 
 O restante do artigo está organizado da seguinte forma. A Seção~\ref{sec:teoria} apresenta o modelo matemático do M/M/$c$ e os fundamentos estatísticos empregados; a Seção~\ref{sec:metodo} descreve as modificações realizadas no simulador e o planejamento dos experimentos; a Seção~\ref{sec:resultados} apresenta e discute os resultados obtidos; e a Seção~\ref{sec:conclusao} reúne as conclusões e as sugestões de trabalhos futuros.
 
@@ -245,7 +245,7 @@ Exp. & Objetivo. & Configuração principal. & Replicações ($m$).\\
 E1 & Validação. & $c\in\{1,2,3,5,10\}$, $\rho\in\{0{,}5;\,0{,}8\}$. & 30.\\
 E2 & Efeito da ocupação. & $c\in\{1,2,4\}$, $\rho$ de 0,1 a 0,95. & 10.\\
 E3 & Economia de escala. & Mesma capacidade em três arranjos, $\rho$ de 0,2 a 0,95. & 10.\\
-E4 & Dimensionamento de API. & $\lambda=50$/s ($20$~ms), $1/\mu=160$~ms ($a=8$), $c$ de 9 a 15. & 20.\\
+E4 & Venda de ingressos. & $\lambda=50$/s ($20$~ms), $1/\mu=160$~ms ($a=8$), $c$ de 9 a 15. & 20.\\
 E5 & Convergência. & $c=3$, $\rho\in\{0{,}5;\,0{,}9\}$, $T$ de $10^2$ a $10^6$. & 30.\\
 E6 & Distribuição de $N$. & $c=3$, $\rho=0{,}8$. & 30.\\
 E8 & Transiente, IC e $c=1000$. & Média móvel ($\rho=0{,}9$), IC em 2 fases ($h\le2$~ms) e $c=1000$. & 100--80 / 10+33 / 5.\\
@@ -342,13 +342,13 @@ Usar filas separadas foi de longe a pior escolha. Com $\rho=0{,}8$, o tempo no s
 
 Entre a fila única M/M/4 e o M/M/1 rápido, a escolha depende da métrica. O servidor rápido sempre ganha no tempo total $\E[W]$, pois atende quatro vezes mais rápido (em $\rho=0{,}2$: 0,25~u.t. contra 0,80~u.t.). A fila única ganha no tempo de espera $\E[W_q]$: em $\rho=0{,}2$, a fila durou 0,002~u.t. contra 0,050~u.t. no servidor rápido, porque raramente os quatro servidores lotam juntos. Perto de $\rho=0{,}95$, os tempos totais quase empatam (19,0 e 20,7~u.t. na teoria), e na vida real pesa ainda o risco de depender de um único servidor sem redundância.
 
-\subsection{E4 -- Dimensionamento de \emph{workers} em uma API de \emph{checkout}}
+\subsection{E4 -- Venda de ingressos na estreia de \emph{Vingadores: Doomsday}}
 
-Para trazer o modelo para um caso real da computação, simulamos um \emph{cluster} de \emph{workers} de uma API de \emph{checkout} durante a \emph{Black Friday}. Chegam em média $\lambda=50$ requisições por segundo (uma a cada $20$~ms), e cada compra leva em média $1/\mu=160$~ms para processar. A carga é de $a=8$ Erlangs. Com $c=8$, o sistema trava ($\rho=1$); logo, o mínimo possível é $c=9$. Quantos \emph{workers} precisamos ligar para cumprir o SLA? A Tabela~\ref{tab:dimensionamento} e a Figura~\ref{fig:dimensionamento} mostram de 9 a 15 unidades.
+Para trazer o modelo para um caso real da computação, simulamos o \emph{cluster} de \emph{workers} da bilheteria on-line de uma rede de cinemas na abertura das vendas para a estreia de \emph{Vingadores: Doomsday}, sessão altamente concorrida pelo público. Chegam em média $\lambda=50$ pedidos de ingresso por segundo (um a cada $20$~ms), e cada reserva de poltrona com confirmação de pagamento leva em média $1/\mu=160$~ms para processar. A carga é de $a=8$ Erlangs. Com $c=8$, o sistema trava ($\rho=1$); logo, o mínimo possível é $c=9$. Quantos \emph{workers} precisamos ligar para cumprir o SLA sem travar a escolha de assentos? A Tabela~\ref{tab:dimensionamento} e a Figura~\ref{fig:dimensionamento} mostram de 9 a 15 unidades.
 
 \begin{table}[H]
 \centering
-\caption{E4: desempenho do \emph{cluster} em função do número de \emph{workers} ($\lambda=50$/s, $1/\mu=160$~ms, 20 replicações). $N_{\max}$ é a média, entre as replicações, do maior número de requisições juntas no sistema.}
+\caption{E4: desempenho do \emph{cluster} da bilheteria na estreia de \emph{Vingadores: Doomsday} em função do número de \emph{workers} ($\lambda=50$/s, $1/\mu=160$~ms, $m=20$ replicações). $N_{\max}$ é a média, entre as replicações, do maior número de pedidos simultâneos no sistema.}
 \label{tab:dimensionamento}
 \small
 \begin{tabular}{c c cc cc c c}
@@ -371,7 +371,7 @@ $c$ & $\rho$ (\%) & Simulado & Teórico & Simulado & Teórico & $\E[N]$ & $N_{\m
 \begin{figure}[H]
   \centering
   \includegraphics[width=\textwidth]{e4_dimensionamento.pdf}
-  \caption{E4: espera média na fila (esquerda, escala logarítmica) e ocupação e probabilidade de espera (direita) em função do número de \emph{workers}.}
+  \caption{E4: espera média na fila virtual da bilheteria (esquerda, escala logarítmica) e ocupação e probabilidade de espera (direita) em função do número de \emph{workers}.}
   \label{fig:dimensionamento}
 \end{figure}
 
@@ -380,11 +380,11 @@ Os primeiros \emph{workers} extras trazem um ganho enorme. Ir de 9 para 10 derru
 A escolha de $c$ depende da meta do serviço:
 \begin{itemize}
   \item se a meta for espera média na fila de até 20~ms, bastam \textbf{11 \emph{workers}} ($\E[W_q] = 12{,}89$~ms; com 10 ainda fica em 32,0~ms);
-  \item se a meta exigir que no máximo 20\% das requisições peguem fila, são precisos \textbf{12 \emph{workers}} (com 11 ainda dá 24,4\%);
+  \item se a meta exigir que no máximo 20\% dos compradores peguem fila, são precisos \textbf{12 \emph{workers}} (com 11 ainda dá 24,4\%);
   \item acima de 13 unidades, o ganho é mínimo e a ociosidade passa de 40\%.
 \end{itemize}
 
-A coluna $N_{\max}$ também dá um alerta importante: com $c=11$ e média de só 8,6 requisições no sistema, o pico médio chegou a 36 requisições juntas, subindo para 73 com $c=9$. Esse número ajuda a dimensionar o tamanho do \emph{buffer} e a memória do balanceador.
+A coluna $N_{\max}$ também dá um alerta importante: com $c=11$ e média de só 8,6 pedidos no sistema, o pico médio chegou a 36 requisições juntas disputando assentos, subindo para 73 com $c=9$. Esse número ajuda a dimensionar o tamanho do \emph{buffer} e a fila virtual do balanceador na abertura da pré-venda.
 
 \subsection{E5 -- Convergência e período transitório}
 
@@ -437,7 +437,7 @@ As barras simuladas e os pontos teóricos quase se sobrepõem, com diferença m�
 Quanto custa ignorar o começo vazio da simulação ou decidir na hora errada quando parar de rodar? Fizemos três testes extras para aplicar o diagnóstico do transiente, o critério de parada em duas fases e o teste de escala:
 \begin{enumerate}
   \item \textbf{Remoção do transiente por média móvel:} Sob $c=3$ e $\rho=0{,}90$ (chegadas a cada $20$~ms e atendimento de $54$~ms), tiramos a média de $N(t)$ em $m=100$ replicações sem descarte e suavizamos a curva com janelas centradas ($k=3$ e $k=25$). Como mostra a Figura~\ref{fig:warmup_joelho}, a subida rápida perde inclinação perto do joelho em $t \approx 7.000$~ms, o que justificou adotar $T_{\text{aquec}} = 20.000$~ms como corte com boa folga em cada replicação. Comparando 80 replicações com a mesma janela útil de $20.000$~ms, a execução sem descarte deu $\E[W]=185{,}69 \pm 14{,}32$~ms contra $201{,}07$~ms da teoria, um viés de $-7{,}6\%$ que deixou o valor real fora do IC ($[171{,}37;\,200{,}01]$~ms). Ao descartar os primeiros $20.000$~ms em todas as replicações, a estimativa passou para $\E[W]=214{,}71 \pm 19{,}94$~ms ($[194{,}77;\,234{,}64]$~ms), voltando a cobrir o valor teórico.
-  \item \textbf{Critério de parada em duas fases:} Na API de \emph{checkout} com $c=11$ \emph{workers} ($120.000$~ms úteis após $T_{\text{aquec}}=10.000$~ms), buscamos margem $h_{\text{meta}} = 2{,}0$~ms para $\E[W]$ com 95\% de confiança. Na Fase~1, um piloto de $m_0=10$ replicações deu $\bar{\bar{x}}=174{,}56$~ms, $S_0=5{,}63$~ms e $h=4{,}03$~ms ($t_{0{,}975;9}=2{,}262$). Partindo de $z=1{,}960$ ($m=31$), a iteração de ponto fixo estabilizou na quarta tentativa ($31 \to 34 \to 33 \to 33$) e recomendou $m=33$ replicações. Na Fase~2, rodamos um lote inteiramente novo de $m=33$ replicações com sementes inéditas, sem reaproveitar o piloto, obtendo $S=5{,}36$~ms e $h=1{,}90$~ms ($t_{0{,}975;32}=2{,}037 \le 2{,}0$~ms) já no primeiro lote, com IC final $\E[W]=172{,}92 \pm 1{,}90$~ms ($[171{,}02;\,174{,}82]$~ms) sobre os $173{,}06$~ms teóricos (Figura~\ref{fig:ic_duas_fases}).
+  \item \textbf{Critério de parada em duas fases:} Na bilheteria de \emph{Vingadores: Doomsday} com $c=11$ \emph{workers} ($120.000$~ms úteis após $T_{\text{aquec}}=10.000$~ms), buscamos margem $h_{\text{meta}} = 2{,}0$~ms para $\E[W]$ com 95\% de confiança. Na Fase~1, um piloto de $m_0=10$ replicações deu $\bar{\bar{x}}=174{,}56$~ms, $S_0=5{,}63$~ms e $h=4{,}03$~ms ($t_{0{,}975;9}=2{,}262$). Partindo de $z=1{,}960$ ($m=31$), a iteração de ponto fixo estabilizou na quarta tentativa ($31 \to 34 \to 33 \to 33$) e recomendou $m=33$ replicações. Na Fase~2, rodamos um lote inteiramente novo de $m=33$ replicações com sementes inéditas, sem reaproveitar o piloto, obtendo $S=5{,}36$~ms e $h=1{,}90$~ms ($t_{0{,}975;32}=2{,}037 \le 2{,}0$~ms) já no primeiro lote, com IC final $\E[W]=172{,}92 \pm 1{,}90$~ms ($[171{,}02;\,174{,}82]$~ms) sobre os $173{,}06$~ms teóricos (Figura~\ref{fig:ic_duas_fases}).
   \item \textbf{Teste com $c=1000$ servidores:} Rodamos o simulador com 1000 servidores ($\lambda=500$/s, $1/\mu=1600$~ms, $\rho=0{,}8$, $m=5$ replicações) para garantir que não há limite fixo no código. O programa executou sem erro e obteve $\rho = 0{,}80031 \pm 0{,}00847$ (teórico $0{,}8$), $\E[N] = 800{,}31 \pm 8{,}47$ (teórico $800{,}0$) e $\E[W] = 1601{,}29 \pm 12{,}03$~ms (teórico $1600{,}0$~ms), com erro de Little abaixo de $3\times 10^{-10}$.
 \end{enumerate}
 
@@ -451,7 +451,7 @@ Quanto custa ignorar o começo vazio da simulação ou decidir na hora errada qu
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.92\textwidth]{e8_ic_duas_fases.pdf}
-  \caption{E8b: procedimento em duas fases para $\E[W]$ na API de \emph{checkout} ($c=11$). À esquerda, intervalos de 95\% do piloto ($m_0=10$) e do lote novo ($m=33$) frente ao valor teórico; à direita, queda da meia-largura $h$ abaixo da meta $h_{\text{meta}} = 2{,}0$~ms.}
+  \caption{E8b: procedimento em duas fases para $\E[W]$ na venda de ingressos de \emph{Vingadores: Doomsday} ($c=11$). À esquerda, intervalos de 95\% do piloto ($m_0=10$) e do lote novo ($m=33$) frente ao valor teórico; à direita, queda da meia-largura $h$ abaixo da meta $h_{\text{meta}} = 2{,}0$~ms.}
   \label{fig:ic_duas_fases}
 \end{figure}
 
@@ -460,7 +460,7 @@ Quanto custa ignorar o começo vazio da simulação ou decidir na hora errada qu
 Vale apontar duas limitações do simulador atual:
 \begin{itemize}
   \item O gerador \texttt{rand()} da biblioteca padrão C muda de qualidade conforme o compilador \citep{park1988}; em estudos mais pesados, vale trocar por um gerador como Mersenne Twister ou \texttt{xoshiro256**}.
-  \item O modelo supõe servidores iguais, fila infinita e clientes que nunca desistem, enquanto APIs reais têm máquinas diferentes, limite de fila e \emph{timeouts}.
+  \item O modelo supõe servidores iguais, fila infinita e clientes que nunca desistem, enquanto sistemas reais de venda de ingressos têm máquinas diferentes, limite de conexões e desistência por \emph{timeout} quando a sala lota.
 \end{itemize}
 
 % ================================================================== CONCLUSÃO
