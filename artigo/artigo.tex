@@ -216,7 +216,7 @@ Funções novas. & Nenhuma. & \texttt{proximo\_servidor()} e \texttt{servidor\_l
 \end{tabular}
 \end{table}
 
-Vale olhar com calma para a regra da saída. Como \texttt{fila} conta todos os clientes no sistema, quando alguém sai e diminuímos a contagem, sobrar $c$ ou mais clientes quer dizer que os outros $c-1$ servidores estão ocupados e há gente esperando. O servidor que acabou de vagar já pega o próximo da fila. Se colocarmos $c=1$, o código faz exatamente o que o M/M/1 fazia, o que serviu como nosso primeiro teste. O laço principal está no Apêndice~\ref{ap:codigo}.
+Vale olhar com calma para a regra da saída. Como \texttt{fila} conta todos os clientes no sistema, quando alguém sai e diminuímos a contagem, sobrar $c$ ou mais clientes quer dizer que os outros $c-1$ servidores estão ocupados e há gente esperando. O servidor que acabou de vagar já pega o próximo da fila. Se colocarmos $c=1$, o código faz exatamente o que o M/M/1 fazia, o que serviu como nosso primeiro teste.
 
 \subsection{Versão experimental e métricas adicionais}
 

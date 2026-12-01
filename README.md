@@ -124,4 +124,4 @@ Além do `mmc.c`, o projeto tem:
     - critério de parada em **duas fases** pelo IC 95% (*t* de Student com $m-1$ graus de liberdade): piloto de $m_0 = 10$ replicações para planejar $m$ por ponto fixo (`dados/e8_ic_piloto_iteracoes.csv`) seguido de estimativa em lote inteiramente novo com sementes inéditas até atingir $h \le 2{,}0\text{ ms}$ (`dados/e8_ic_duas_fases.csv` e `figuras/e8_ic_duas_fases.pdf`);
     - teste de escalabilidade extrema com `c = 1000` servidores (`dados/e8_escala_1000.csv`).
 
-- `artigo/artigo.tex`: o artigo em LaTeX com a fundamentação (incluindo remoção de transiente por média móvel, graus de liberdade e intervalos de confiança em duas fases com *t* de Student) e os resultados dos experimentos.
+- `artigo/artigo.tex` e `artigo/artigo_duas_colunas.tex`: o artigo em LaTeX (versão em coluna única e versão alternativa em **duas colunas** conforme especificação da disciplina) com a fundamentação (incluindo remoção de transiente por média móvel, graus de liberdade e intervalos de confiança em duas fases com *t* de Student) e os resultados dos experimentos.
