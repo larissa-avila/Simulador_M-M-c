@@ -96,6 +96,41 @@ def ic95(x):
     return media, h
 
 
+def replicacoes_necessarias(S, h_meta):
+    """
+    Calcula o número m de replicações para meia-largura desejada h_meta (IC 95%)
+    resolvendo m = ceil((t_{0,975; m-1} * S / h_meta)^2) por ponto fixo a partir de z = 1,960
+    (Raj Jain, 1991, cap. 25).
+    """
+    z = stats.norm.ppf(0.975)
+    m_exato = (z * S / h_meta) ** 2
+    m = max(2, math.ceil(m_exato))
+    passos = [dict(tentativa=1, gl="inf (z)", critico=z, m_exato=m_exato, m=m)]
+    vistos = {m}
+    tentativa = 1
+    while True:
+        tentativa += 1
+        t_crit = stats.t.ppf(0.975, m - 1)
+        m_exato = (t_crit * S / h_meta) ** 2
+        novo_m = max(2, math.ceil(m_exato))
+        passos.append(dict(tentativa=tentativa, gl=str(m - 1), critico=t_crit,
+                           m_exato=m_exato, m=novo_m))
+        if novo_m == m:
+            return novo_m, passos
+        if novo_m in vistos:
+            return max(m, novo_m), passos
+        vistos.add(novo_m)
+        m = novo_m
+
+
+def media_movel_centrada(tempos, serie, k):
+    """Suaviza uma série com janela centrada de 2k + 1 pontos (Raj Jain, 1991, cap. 25)."""
+    janela = 2 * k + 1
+    pesos = np.ones(janela, dtype=float) / janela
+    suavizada = np.convolve(serie, pesos, mode="valid")
+    return tempos[k:len(tempos) - k], suavizada
+
+
 # ---------------------------------------------------------------- teoria M/M/c
 def teoria_mmc(lam, mu, c):
     """Valores teóricos do M/M/c (fórmula de Erlang C)."""
@@ -382,16 +417,61 @@ def exp7_trajetoria():
     plt.close(fig)
 
 
-# ================================================================ E8: warm-up, IC iterativo e escala c=1000
+# ================================================================ E8: warm-up, IC em duas fases e escala c=1000
 def exp8_warmup_ic_escala():
-    print("E8: warm-up, dimensionamento iterativo de n (IC 95%) e escala c=1000")
+    print("E8: remoção de transiente (média móvel), IC 95% em duas fases e escala c=1000")
 
-    # --- 8a: Efeito do período de aquecimento (warm-up) ---
+    # --- 8a: Remoção do transiente por média móvel de replicações independentes (Raj Jain, cap. 25) ---
     media_cheg, media_atend, c = 20.0, 54.0, 3  # rho = 0.90
     teo_w = teoria_mmc(1 / media_cheg, 1 / media_atend, c)
+
+    m_tr = 100
+    T_tr = 35_000.0
+    passo_tr = 50.0
+    grade_t = np.arange(0.0, T_tr + passo_tr, passo_tr)
+    matriz_n = np.zeros((m_tr, len(grade_t)), dtype=float)
+    for r in range(m_tr):
+        _, _, tr = simular(media_cheg, media_atend, c, T_tr, trace=True, T_aquec=0.0)
+        t_ev = np.concatenate([[0.0], tr[:, 0]])
+        n_ev = np.concatenate([[0.0], tr[:, 1]])
+        idx = np.searchsorted(t_ev, grade_t, side="right") - 1
+        matriz_n[r, :] = n_ev[idx]
+
+    media_rep = matriz_n.mean(axis=0)
+    t_k3, mm_k3 = media_movel_centrada(grade_t, media_rep, k=3)
+    t_k25, mm_k25 = media_movel_centrada(grade_t, media_rep, k=25)
+
+    # Identifica o joelho aproximado (curva suavizada entra na faixa estacionária ~90% de E[N])
+    atingiu = np.where(mm_k25 >= 0.90 * teo_w["EN"])[0]
+    t_joelho = float(t_k25[atingiu[0]]) if len(atingiu) > 0 else 8_000.0
+    T_aquec_escolhido = 20_000.0
+
+    pd.DataFrame(dict(tempo_ms=grade_t, N_medio_rep=media_rep)).to_csv(
+        os.path.join(DADOS, "e8_warmup_media_movel.csv"), index=False)
+
+    fig, ax = plt.subplots()
+    ax.axvspan(0.0, T_aquec_escolhido, color="#f47230", alpha=0.10,
+               label=f"Descarte com folga ($T_{{\\mathrm{{aquec}}}} = {int(T_aquec_escolhido)}$ ms)")
+    ax.plot(t_k3, mm_k3, color="#aaaaaa", lw=1.0, label="Média móvel ($k = 3$, janela 7)")
+    ax.plot(t_k25, mm_k25, color=COR[2], lw=2.0, label="Média móvel ($k = 25$, janela 51)")
+    ax.axhline(teo_w["EN"], color=TEORIA, ls="--", lw=1.1,
+               label=f"$E[N]$ teórico = {teo_w['EN']:.2f}")
+    ax.axvline(t_joelho, color=COR[1], ls="--", lw=1.2)
+    ax.text(t_joelho + 500, teo_w["EN"] * 0.52, f"joelho $\\approx {int(t_joelho)}$ ms",
+            fontsize=8.5, color="#b84a14")
+    ax.set_xlabel(f"Tempo simulado $t$ (ms) — média de $m = {m_tr}$ replicações")
+    ax.set_ylabel("Clientes no sistema $\\bar{N}(t)$")
+    ax.set_xlim(0.0, T_tr)
+    ax.set_ylim(0.0, teo_w["EN"] * 1.28)
+    ax.legend(fontsize=8, loc="lower right")
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIG, "e8_warmup_joelho.pdf"))
+    plt.close(fig)
+
+    # Comparação quantitativa (mesma janela útil de 20.000 ms): sem descarte vs. com T_aquec = 20.000 ms
     configs_w = [
         ("Sem descarte (T_aquec = 0 ms)", 20_000.0, 0.0),
-        ("Com descarte (T_aquec = 4000 ms)", 24_000.0, 4_000.0),
+        ("Com descarte (T_aquec = 20000 ms)", 40_000.0, T_aquec_escolhido),
     ]
     linhas_w = []
     for nome, T_tot, Ta in configs_w:
@@ -402,42 +482,117 @@ def exp8_warmup_ic_escala():
             config=nome, T_aquec=Ta, EW=mw, EW_ic=hw, EW_teo=teo_w["EW"],
             EN=mn, EN_ic=hn, EN_teo=teo_w["EN"],
             erro_EW_pct=100 * (mw - teo_w["EW"]) / teo_w["EW"],
+            t_joelho=t_joelho,
         ))
     res_w = pd.DataFrame(linhas_w)
     res_w.to_csv(os.path.join(DADOS, "e8_warmup.csv"), index=False)
 
-    # --- 8b: Dimensionamento iterativo de n para margem de erro alvo h ---
+    # --- 8b: Critério de parada em duas fases para margem h_meta (Raj Jain, cap. 25) ---
     # Cenário da API de Checkout (c = 11 workers, media_cheg = 20 ms, media_atend = 160 ms)
     mc_ic, ma_ic, c_ic = 20.0, 160.0, 11
+    T_ic, Ta_ic = 130_000.0, 10_000.0
     teo_ic = teoria_mmc(1 / mc_ic, 1 / ma_ic, c_ic)
-    h_alvo = 2.0  # margem de erro desejada: +/- 2.0 ms em E[W]
-    amostras = []
-    linhas_ic = []
-    for n in range(1, 201):
-        m, _, _ = simular(mc_ic, ma_ic, c_ic, 120_000.0, T_aquec=4_000.0)
-        amostras.append(m["EW"])
-        if n >= 5:
-            arr = np.array(amostras)
-            media = arr.mean()
-            dp = arr.std(ddof=1)
-            ep = dp / math.sqrt(n)
-            t_crit = stats.t.ppf(0.975, n - 1)
-            h = t_crit * ep
-            linhas_ic.append(dict(n=n, media=media, dp=dp, ep=ep, t_crit=t_crit,
-                                  h=h, EW_teo=teo_ic["EW"]))
-            if h <= h_alvo and n >= 10:
-                break
-    res_ic = pd.DataFrame(linhas_ic)
-    res_ic.to_csv(os.path.join(DADOS, "e8_ic_iterativo.csv"), index=False)
+    h_meta = 2.0  # margem de erro desejada: +/- 2.0 ms em E[W] com 95% de confiança
 
-    fig, ax = plt.subplots()
-    ax.plot(res_ic.n, res_ic.h, color=COR[0], label="Meia-largura $h$ (IC 95%, t-Student)")
-    ax.axhline(h_alvo, color=TEORIA, ls="--", lw=1, label=rf"Margem alvo $h_{{\text{{alvo}}}} = {h_alvo:.1f}$ ms")
-    ax.set_xlabel("Número de replicações ($n$)")
-    ax.set_ylabel("Meia-largura do IC 95% para $E[W]$ (ms)")
-    ax.legend(fontsize=8)
+    # Fase 1: planejar m a partir de um piloto de m_0 = 10 replicações independentes
+    m_piloto = 10
+    df_piloto, _ = replicar(mc_ic, ma_ic, c_ic, T_ic, m_piloto, T_aquec=Ta_ic)
+    media_p = float(df_piloto.EW.mean())
+    S_p = float(df_piloto.EW.std(ddof=1))
+    ep_p = S_p / math.sqrt(m_piloto)
+    t_p = float(stats.t.ppf(0.975, m_piloto - 1))
+    h_p = t_p * ep_p
+    m_plano, passos_piloto = replicacoes_necessarias(S_p, h_meta)
+    pd.DataFrame(passos_piloto).to_csv(
+        os.path.join(DADOS, "e8_ic_piloto_iteracoes.csv"), index=False)
+
+    etapas_ic = [dict(
+        etapa="Fase 1: Piloto",
+        m=m_piloto,
+        media=media_p,
+        S=S_p,
+        ep=ep_p,
+        t_crit=t_p,
+        h=h_p,
+        ic_inf=media_p - h_p,
+        ic_sup=media_p + h_p,
+        EW_teo=teo_ic["EW"],
+        contem_teo=abs(media_p - teo_ic["EW"]) <= h_p,
+        atendeu_meta=h_p <= h_meta,
+        proximo_m=m_plano,
+    )]
+
+    # Fase 2: estimar em lote(s) inteiramente novo(s), sem reaproveitar o piloto
+    num_lote = 0
+    while True:
+        num_lote += 1
+        df_lote, _ = replicar(mc_ic, ma_ic, c_ic, T_ic, m_plano, T_aquec=Ta_ic)
+        media_l = float(df_lote.EW.mean())
+        S_l = float(df_lote.EW.std(ddof=1))
+        ep_l = S_l / math.sqrt(m_plano)
+        t_l = float(stats.t.ppf(0.975, m_plano - 1))
+        h_l = t_l * ep_l
+        atendeu = h_l <= h_meta
+        novo_m = m_plano if atendeu else replicacoes_necessarias(S_l, h_meta)[0]
+        etapas_ic.append(dict(
+            etapa=f"Fase 2: Lote novo {num_lote}",
+            m=m_plano,
+            media=media_l,
+            S=S_l,
+            ep=ep_l,
+            t_crit=t_l,
+            h=h_l,
+            ic_inf=media_l - h_l,
+            ic_sup=media_l + h_l,
+            EW_teo=teo_ic["EW"],
+            contem_teo=abs(media_l - teo_ic["EW"]) <= h_l,
+            atendeu_meta=atendeu,
+            proximo_m=novo_m,
+        ))
+        if atendeu:
+            break
+        m_plano = max(m_plano + 1, novo_m)
+
+    res_ic = pd.DataFrame(etapas_ic)
+    res_ic.to_csv(os.path.join(DADOS, "e8_ic_duas_fases.csv"), index=False)
+
+    fig, axs = plt.subplots(1, 2, figsize=(7.2, 3.2))
+    pos = np.arange(len(res_ic))
+    rotulos = [f"{r.etapa}\n($m = {int(r.m)}$)" for _, r in res_ic.iterrows()]
+
+    # Painel esquerdo: IC 95% de cada etapa vs. E[W] teórico
+    cores_etapa = [COR[1] if not r.atendeu_meta else COR[2] for _, r in res_ic.iterrows()]
+    cores_etapa[0] = COR[0]
+    for idx_r, r in res_ic.iterrows():
+        axs[0].errorbar(r.media, idx_r, xerr=r.h, fmt="o", ms=5,
+                        color=cores_etapa[idx_r], capsize=4, lw=1.6)
+    axs[0].axvline(teo_ic["EW"], color=TEORIA, ls="--", lw=1.1,
+                   label=f"$E[W]$ teórico = {teo_ic['EW']:.2f} ms")
+    axs[0].set_yticks(pos)
+    axs[0].set_yticklabels(rotulos, fontsize=8)
+    axs[0].set_ylim(len(res_ic) - 0.55, -0.45)
+    axs[0].set_xlabel("IC 95% para $E[W]$ (ms)")
+    axs[0].legend(fontsize=8, loc="best")
+
+    # Painel direito: meia-largura h obtida em cada etapa vs. h_meta
+    barras = axs[1].bar(pos, res_ic.h, width=0.48, color=cores_etapa, zorder=2)
+    axs[1].axhline(h_meta, color=TEORIA, ls="--", lw=1.1, zorder=3,
+                   label=f"Meta $h_{{\\mathrm{{meta}}}} = {h_meta:.1f}$ ms")
+    for b, (_, r) in zip(barras, res_ic.iterrows()):
+        y_txt = b.get_height() * 0.72 if b.get_height() > h_meta * 1.3 else b.get_height() * 0.50
+        axs[1].text(b.get_x() + b.get_width() / 2, y_txt,
+                    f"$h = {r.h:.2f}$ ms\n($S = {r.S:.2f}$)",
+                    ha="center", va="center", fontsize=7.8, color="white", fontweight="bold", zorder=4)
+    axs[1].set_xticks(pos)
+    axs[1].set_xticklabels([f"Piloto\n(m={int(res_ic.iloc[0].m)})"] +
+                           [f"Lote {k}\n(m={int(res_ic.iloc[k].m)})" for k in range(1, len(res_ic))],
+                           fontsize=8)
+    axs[1].set_ylim(0, max(res_ic.h.max() * 1.28, h_meta * 1.35))
+    axs[1].set_ylabel("Meia-largura $h$ (ms)")
+    axs[1].legend(fontsize=8, loc="upper right")
+
     fig.tight_layout()
-    fig.savefig(os.path.join(FIG, "e8_ic_iterativo.pdf"))
+    fig.savefig(os.path.join(FIG, "e8_ic_duas_fases.pdf"))
     plt.close(fig)
 
     # --- 8c: Teste de escalabilidade extrema (c = 1000 servidores) ---
@@ -465,8 +620,10 @@ if __name__ == "__main__":
     exp7_trajetoria()
     e8_w, e8_ic, e8_1k = exp8_warmup_ic_escala()
     print("\nResumo E6: maior diferença |P_sim - P_teo| =", round(e6["erro_max"], 5))
-    print("Resumo E8 (IC iterativo): n final =", int(e8_ic.iloc[-1]["n"]),
-          "h =", round(e8_ic.iloc[-1]["h"], 3), "ms")
+    ult = e8_ic.iloc[-1]
+    print("Resumo E8 (IC duas fases): etapas =", len(e8_ic),
+          "| m final =", int(ult["m"]),
+          "| IC 95% =", f"{ult['media']:.2f} +/- {ult['h']:.2f} ms")
     print("Resumo E8 (c=1000): rho =", round(e8_1k.iloc[0]["rho"], 5),
           "EN =", round(e8_1k.iloc[0]["EN"], 2),
           "little_max =", e8_1k.iloc[0]["little_max"])
