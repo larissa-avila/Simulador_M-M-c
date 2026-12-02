@@ -248,7 +248,8 @@ E3 & Economia de escala. & Mesma capacidade em três arranjos, $\rho$ de 0,2 a 0
 E4 & Venda de ingressos. & $\lambda=50$/s ($20$~ms), $1/\mu=160$~ms ($a=8$), $c$ de 9 a 15. & 20.\\
 E5 & Convergência. & $c=3$, $\rho\in\{0{,}5;\,0{,}9\}$, $T$ de $10^2$ a $10^6$. & 30.\\
 E6 & Distribuição de $N$. & $c=3$, $\rho=0{,}8$. & 30.\\
-E8 & Transiente, IC e $c=1000$. & Média móvel ($\rho=0{,}9$), IC em 2 fases ($h\le2$~ms) e $c=1000$. & 100--80 / 10+33 / 5.\\
+E7 & Transiente e IC. & Média móvel ($\rho=0{,}9$) e IC em 2 fases ($h\le2$~ms). & 100--80 / 10+33.\\
+E8 & Escala ($c=1000$). & $\lambda=500$/s ($2$~ms), $1/\mu=1600$~ms ($\rho=0{,}8$), $c=1000$. & 5.\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -440,28 +441,31 @@ Testamos também se o simulador acerta a distribuição inteira $P(N=n)$ da equa
 
 As barras simuladas e os pontos teóricos quase se sobrepõem, com diferença máxima de 0,00039. Até $n=2$ a chance sobe porque ainda sobram servidores livres; a partir de $n=3$, todos estão ocupados e a curva cai geometricamente com razão $\rho=0{,}8$, batendo com a fórmula analítica.
 
-\subsection{E8 -- Remoção do transiente, IC em duas fases e escala ($c=1000$)}
+\subsection{E7 -- Remoção do transiente e IC em duas fases}
 
-Quanto custa ignorar o começo vazio da simulação ou decidir na hora errada quando parar de rodar? Fizemos três testes extras para aplicar o diagnóstico do transiente, o critério de parada em duas fases e o teste de escala:
+Quanto custa ignorar o começo vazio da simulação ou decidir na hora errada quando parar de rodar? Reunimos aqui o diagnóstico do transiente e o planejamento do número de replicações em duas fases:
 \begin{enumerate}
   \item \textbf{Remoção do transiente por média móvel:} Sob $c=3$ e $\rho=0{,}90$ (chegadas a cada $20$~ms e atendimento de $54$~ms), tiramos a média de $N(t)$ em $m=100$ replicações sem descarte e suavizamos a curva com janelas centradas ($k=3$ e $k=25$). Como mostra a Figura~\ref{fig:warmup_joelho}, a subida rápida perde inclinação perto do joelho em $t \approx 7.000$~ms, o que justificou adotar $T_{\text{aquec}} = 20.000$~ms como corte com boa folga em cada replicação. Comparando 80 replicações com a mesma janela útil de $20.000$~ms, a execução sem descarte deu $\E[W]=185{,}69 \pm 14{,}32$~ms contra $201{,}07$~ms da teoria, um viés de $-7{,}6\%$ que deixou o valor real fora do IC ($[171{,}37;\,200{,}01]$~ms). Ao descartar os primeiros $20.000$~ms em todas as replicações, a estimativa passou para $\E[W]=214{,}71 \pm 19{,}94$~ms ($[194{,}77;\,234{,}64]$~ms), voltando a cobrir o valor teórico.
   \item \textbf{Critério de parada em duas fases:} Na bilheteria de \emph{Vingadores: Doomsday} com $c=11$ \emph{workers} ($120.000$~ms úteis após $T_{\text{aquec}}=10.000$~ms), buscamos margem $h_{\text{meta}} = 2{,}0$~ms para $\E[W]$ com 95\% de confiança. Na Fase~1, um piloto de $m_0=10$ replicações deu $\bar{\bar{x}}=174{,}56$~ms, $S_0=5{,}63$~ms e $h=4{,}03$~ms ($t_{0{,}975;9}=2{,}262$). Partindo de $z=1{,}960$ ($m=31$), a iteração de ponto fixo estabilizou na quarta tentativa ($31 \to 34 \to 33 \to 33$) e recomendou $m=33$ replicações. Na Fase~2, rodamos um lote inteiramente novo de $m=33$ replicações com sementes inéditas, sem reaproveitar o piloto, obtendo $S=5{,}36$~ms e $h=1{,}90$~ms ($t_{0{,}975;32}=2{,}037 \le 2{,}0$~ms) já no primeiro lote, com IC final $\E[W]=172{,}92 \pm 1{,}90$~ms ($[171{,}02;\,174{,}82]$~ms) sobre os $173{,}06$~ms teóricos (Figura~\ref{fig:ic_duas_fases}).
-  \item \textbf{Teste com $c=1000$ servidores:} Rodamos o simulador com 1000 servidores ($\lambda=500$/s, $1/\mu=1600$~ms, $\rho=0{,}8$, $m=5$ replicações) para garantir que não há limite fixo no código. O programa executou sem erro e obteve $\rho = 0{,}80031 \pm 0{,}00847$ (teórico $0{,}8$), $\E[N] = 800{,}31 \pm 8{,}47$ (teórico $800{,}0$) e $\E[W] = 1601{,}29 \pm 12{,}03$~ms (teórico $1600{,}0$~ms), com erro de Little abaixo de $3\times 10^{-10}$.
 \end{enumerate}
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.65\textwidth]{e8_warmup_joelho.pdf}
-  \caption{E8a: média móvel de $\bar{N}(t)$ em $m=100$ replicações independentes ($c=3$, $\rho=0{,}90$), destacando o joelho em $t \approx 7.000$~ms e a região descartada com folga ($T_{\text{aquec}} = 20.000$~ms).}
+  \caption{E7a: média móvel de $\bar{N}(t)$ em $m=100$ replicações independentes ($c=3$, $\rho=0{,}90$), destacando o joelho em $t \approx 7.000$~ms e a região descartada com folga ($T_{\text{aquec}} = 20.000$~ms).}
   \label{fig:warmup_joelho}
 \end{figure}
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.92\textwidth]{e8_ic_duas_fases.pdf}
-  \caption{E8b: procedimento em duas fases para $\E[W]$ na venda de ingressos de \emph{Vingadores: Doomsday} ($c=11$). À esquerda, intervalos de 95\% do piloto ($m_0=10$) e do lote novo ($m=33$) frente ao valor teórico; à direita, queda da meia-largura $h$ abaixo da meta $h_{\text{meta}} = 2{,}0$~ms.}
+  \caption{E7b: procedimento em duas fases para $\E[W]$ na venda de ingressos de \emph{Vingadores: Doomsday} ($c=11$). À esquerda, intervalos de 95\% do piloto ($m_0=10$) e do lote novo ($m=33$) frente ao valor teórico; à direita, queda da meia-largura $h$ abaixo da meta $h_{\text{meta}} = 2{,}0$~ms.}
   \label{fig:ic_duas_fases}
 \end{figure}
+
+\subsection{E8 -- Escalabilidade com $c=1000$ servidores}
+
+Para garantir que a alocação dinâmica do vetor de saídas não impõe limite fixo ao número de servidores, executamos o simulador com $c=1000$ servidores sob ocupação $\rho=0{,}8$ ($\lambda=500$/s, $1/\mu=1600$~ms, $T=100.000$~ms, $T_{\text{aquec}}=5.000$~ms e $m=5$ replicações). O programa rodou sem erro e obteve $\rho = 0{,}80031 \pm 0{,}00847$ (teórico $0{,}8$), $\E[N] = 800{,}31 \pm 8{,}47$ (teórico $800{,}0$) e $\E[W] = 1601{,}29 \pm 12{,}03$~ms (teórico $1600{,}0$~ms), com erro de Little abaixo de $3\times 10^{-10}$. Mesmo com 80\% dos recursos ocupados, sobram em média 200 servidores livres a cada instante, tornando a chance de fila praticamente nula e deixando $\E[W]$ colado ao próprio tempo de atendimento $1/\mu$.
 
 \subsection{Limitações}
 

@@ -117,11 +117,11 @@ Além do `mmc.c`, o projeto tem:
   python experimentos/experimentos.py
   ```
 
-  Além da validação contra Erlang C (`E1`), variação de ocupação (`E2`), economia de escala (`E3`), convergência (`E5`), distribuição de `N` (`E6`) e trajetória (`E7`), o script inclui:
+  Além da trajetória temporal inicial (Seção 4.1), da validação contra Erlang C (`E1`), da variação de ocupação (`E2`), da economia de escala (`E3`), da convergência (`E5`) e da distribuição de `N` (`E6`), o script inclui:
   - **E4 (Cenário computacional):** dimensionamento de *workers* na bilheteria on-line de uma rede de cinemas na estreia de *Vingadores: Doomsday*, com pedidos a cada 20 ms, reserva + pagamento médio de 160 ms e SLA de fila de 20 ms;
-  - **E8 (Rigor estatístico e escalabilidade — Raj Jain, cap. 25):**
+  - **E7 (Remoção do transiente e IC em duas fases — Raj Jain, cap. 25):**
     - diagnóstico visual do transiente por média móvel entre replicações independentes (identificação do joelho da curva e corte com folga em `figuras/e8_warmup_joelho.pdf`) e validação do descarte sob alta carga (`dados/e8_warmup.csv`);
     - critério de parada em **duas fases** pelo IC 95% (*t* de Student com $m-1$ graus de liberdade): piloto de $m_0 = 10$ replicações para planejar $m$ por ponto fixo (`dados/e8_ic_piloto_iteracoes.csv`) seguido de estimativa em lote inteiramente novo com sementes inéditas até atingir $h \le 2{,}0\text{ ms}$ (`dados/e8_ic_duas_fases.csv` e `figuras/e8_ic_duas_fases.pdf`);
-    - teste de escalabilidade extrema com `c = 1000` servidores (`dados/e8_escala_1000.csv`).
+  - **E8 (Escalabilidade extrema):** teste com `c = 1000` servidores sob ocupação de 80% (`dados/e8_escala_1000.csv`).
 
 - `artigo/artigo.tex` e `artigo/artigo_duas_colunas.tex`: o artigo em LaTeX (versão em coluna única e versão alternativa em **duas colunas** conforme especificação da disciplina) com a fundamentação (incluindo remoção de transiente por média móvel, graus de liberdade e intervalos de confiança em duas fases com *t* de Student) e os resultados dos experimentos.
