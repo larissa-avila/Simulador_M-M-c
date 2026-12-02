@@ -12,6 +12,7 @@
 \usepackage{multirow}
 \usepackage{tabularx}
 \usepackage{array}
+\usepackage{float}
 \usepackage[font=footnotesize,labelfont=bf,skip=5pt]{caption}
 \usepackage[round,authoryear]{natbib}
 \usepackage{indentfirst}
@@ -249,14 +250,15 @@ Um script em Python (\texttt{experimentos.py}) dispara as execuções do program
 
 Nos testes teóricos, fixamos a taxa de chegada em $\lambda=1$ e escolhemos o tempo médio de atendimento $1/\mu = \rho\,c/\lambda$ para acertar a ocupação desejada. Cada simulação rodou por $T=100.000$~u.t. quando não indicado o contrário, sempre começando vazia. A Tabela~\ref{tab:experimentos} mostra todos os cenários.
 
-\begin{table*}[!t]
+\begin{table}[H]
 \centering
 \caption{Resumo dos experimentos realizados no estudo.}
 \label{tab:experimentos}
-\small
-\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}} c l l c @{}}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{} c >{\raggedright\arraybackslash\hspace{0pt}}p{1.90cm} >{\raggedright\arraybackslash\hspace{0pt}}X >{\centering\arraybackslash\hspace{0pt}}p{1.35cm} @{}}
 \toprule
-\textbf{Exp.} & \textbf{Objetivo} & \textbf{Configuração principal} & \textbf{Replicações ($m$)}\\
+\textbf{Exp.} & \textbf{Objetivo} & \textbf{Configuração principal} & \textbf{$m$}\\
 \midrule
 E1 & Validação & $c\in\{1,2,3,5,10\}$, $\rho\in\{0{,}5;\,0{,}8\}$ & 30\\
 E2 & Efeito da ocupação & $c\in\{1,2,4\}$, $\rho$ de 0,1 a 0,95 & 10\\
@@ -264,10 +266,10 @@ E3 & Economia de escala & Mesma capacidade em três arranjos, $\rho$ de 0,2 a 0,
 E4 & Venda de ingressos & $\lambda=50$/s ($20$~ms), $1/\mu=160$~ms ($a=8$), $c$ de 9 a 15 & 20\\
 E5 & Convergência & $c=3$, $\rho\in\{0{,}5;\,0{,}9\}$, $T$ de $10^2$ a $10^6$ & 30\\
 E6 & Distribuição de $N$ & $c=3$, $\rho=0{,}8$ & 30\\
-E8 & Transiente, IC e $c=1000$ & Média móvel ($\rho=0{,}9$), IC em 2 fases ($h\le2$~ms) e $c=1000$ & 100--80 / 10+33 / 5\\
+E8 & Transiente, IC e \mbox{$c=1000$} & Média móvel ($\rho=0{,}9$), IC em 2 fases ($h\le2$~ms) e \mbox{$c=1000$} & 100--80 / 10+33 / 5\\
 \bottomrule
-\end{tabular*}
-\end{table*}
+\end{tabularx}
+\end{table}
 
 % ================================================================== RESULTADOS
 \section{Resultados e discussão}\label{sec:resultados}
