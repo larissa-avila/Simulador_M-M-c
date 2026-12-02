@@ -51,7 +51,7 @@ validação, efeito da ocupação e dimensionamento de servidores}}
 % ================================================================== RESUMO
 \begin{abstract}
 \noindent
-Neste trabalho, foi adaptado um simulador de eventos discretos em C, feito originalmente para a fila M/M/1, para o modelo M/M/$c$ com $c$ servidores iguais e uma fila só. A principal mudança foi trocar a variável única de saída por um vetor dinâmico com um horário de término para cada servidor, usando infinito para indicar quem está livre. Também passou-se a acumular a ocupação de forma exata entre os eventos e foi incluído um tempo opcional de aquecimento para descartar o início da simulação. O programa foi testado em oito experimentos, sempre com replicações independentes e intervalos de confiança de 95\% pela distribuição $t$ de Student: validação com a fórmula de Erlang C, efeito da ocupação, economia de escala, dimensionamento de \emph{workers} na venda on-line de ingressos para a estreia de \emph{Vingadores: Doomsday}, convergência com o tempo, distribuição de $N$, remoção do transiente por média móvel com dimensionamento de replicações em duas fases e um teste grande com $c=1000$ servidores. Em 59 dos 60 casos de validação, o valor teórico ficou dentro do intervalo de confiança, com erro abaixo de 1\% para $\E[N]$ e $\E[W]$. A Lei de Little fechou em todas as rodadas. Os testes mostraram ainda que a espera explode perto de $\rho=1$, que uma fila única rende muito mais que filas separadas e que descartar o transiente inicial evita subestimar a espera em $-7{,}6\%$ sob carga alta, recuperando a cobertura do intervalo de confiança.
+Neste trabalho, foi adaptado um simulador de eventos discretos em C, feito originalmente para a fila M/M/1, para o modelo M/M/$c$ com $c$ servidores iguais e uma fila só. A principal mudança foi trocar a variável única de saída por um vetor dinâmico com um horário de término para cada servidor, usando infinito para indicar quem está livre. Também passou-se a acumular a ocupação de forma exata entre os eventos e foi incluído um tempo opcional de aquecimento para descartar o início da simulação. O programa foi testado em oito experimentos, sempre com replicações independentes e intervalos de confiança de 95\% pela distribuição $t$ de Student: validação com a fórmula de Erlang C, efeito da ocupação, economia de escala, dimensionamento de \emph{workers} na venda on-line de ingressos para a estreia de \emph{Vingadores: Doomsday}, convergência com o tempo, distribuição de $N$, remoção do transiente por média móvel com dimensionamento de replicações em duas fases e um teste grande com $c=1000$ servidores. Em 58 dos 60 casos de validação, o valor teórico ficou dentro do intervalo de confiança, com erro abaixo de 0,4\% para $\E[N]$ e $\E[W]$. A Lei de Little fechou em todas as rodadas. Os testes mostraram ainda que a espera explode perto de $\rho=1$, que uma fila única rende muito mais que filas separadas e que descartar o transiente inicial evita subestimar a espera em $-7{,}6\%$ sob carga alta, recuperando a cobertura do intervalo de confiança.
 
 \vspace{0.5em}
 \noindent\textbf{Palavras-chave:} teoria das filas; M/M/$c$; simulação de eventos discretos; Lei de Little; Erlang C; intervalo de confiança.
@@ -284,25 +284,25 @@ A Tabela~\ref{tab:validacao} compara as médias simuladas com a teoria para as d
 $\rho$ & $c$ & Simulado & Teórico & Simulado & Teórico & Simulado & Teórico\\
 \midrule
 \multirow{5}{*}{0,5}
- & 1  & 1,001 $\pm$ 0,004 & 1,000 & 0,501 $\pm$ 0,003 & 0,500 & 0,500 $\pm$ 0,001 & 0,500\\
- & 2  & 1,333 $\pm$ 0,004 & 1,333 & 0,333 $\pm$ 0,003 & 0,333 & 0,334 $\pm$ 0,001 & 0,333\\
- & 3  & 1,736 $\pm$ 0,004 & 1,737 & 0,237 $\pm$ 0,002 & 0,237 & 0,237 $\pm$ 0,001 & 0,237\\
- & 5  & 2,630 $\pm$ 0,005 & 2,630 & 0,131 $\pm$ 0,002 & 0,130 & 0,131 $\pm$ 0,001 & 0,130\\
- & 10 & 5,034 $\pm$ 0,008 & 5,036 & 0,035 $\pm$ 0,001 & 0,036 & 0,0355 $\pm$ 0,0005 & 0,0361\\
+ & 1  & 0,999 $\pm$ 0,005 & 1,000 & 0,499 $\pm$ 0,004 & 0,500 & 0,500 $\pm$ 0,001 & 0,500\\
+ & 2  & 1,333 $\pm$ 0,004 & 1,333 & 0,333 $\pm$ 0,003 & 0,333 & 0,333 $\pm$ 0,001 & 0,333\\
+ & 3  & 1,738 $\pm$ 0,004 & 1,737 & 0,237 $\pm$ 0,003 & 0,237 & 0,237 $\pm$ 0,001 & 0,237\\
+ & 5  & 2,625 $\pm$ 0,006 & 2,630 & 0,129 $\pm$ 0,002 & 0,130 & 0,130 $\pm$ 0,001 & 0,130\\
+ & 10 & 5,034 $\pm$ 0,009 & 5,036 & 0,035 $\pm$ 0,001 & 0,036 & 0,0357 $\pm$ 0,0007 & 0,0361\\
 \midrule
 \multirow{5}{*}{0,8}
- & 1  & 4,023 $\pm$ 0,048 & 4,000 & 3,222 $\pm$ 0,046 & 3,200 & 0,801 $\pm$ 0,001 & 0,800\\
- & 2  & 4,421 $\pm$ 0,049 & 4,444 & 2,827 $\pm$ 0,044 & 2,844 & 0,710 $\pm$ 0,002 & 0,711\\
- & 3  & 4,950 $\pm$ 0,044 & 4,989 & 2,554 $\pm$ 0,040 & 2,589 & 0,646 $\pm$ 0,002 & 0,647\\
- & 5  & 6,249 $\pm$ 0,042 & 6,216 & 2,240 $\pm$ 0,038 & 2,216 & 0,556 $\pm$ 0,002 & 0,554\\
- & 10 & 9,612 $\pm$ 0,047 & 9,637 & 1,617 $\pm$ 0,038 & 1,637 & 0,407 $\pm$ 0,003 & 0,409\\
+ & 1  & 4,003 $\pm$ 0,033 & 4,000 & 3,202 $\pm$ 0,030 & 3,200 & 0,800 $\pm$ 0,001 & 0,800\\
+ & 2  & 4,460 $\pm$ 0,052 & 4,444 & 2,861 $\pm$ 0,046 & 2,844 & 0,710 $\pm$ 0,002 & 0,711\\
+ & 3  & 4,999 $\pm$ 0,047 & 4,989 & 2,594 $\pm$ 0,044 & 2,589 & 0,648 $\pm$ 0,002 & 0,647\\
+ & 5  & 6,216 $\pm$ 0,042 & 6,216 & 2,221 $\pm$ 0,037 & 2,216 & 0,553 $\pm$ 0,003 & 0,554\\
+ & 10 & 9,637 $\pm$ 0,043 & 9,637 & 1,640 $\pm$ 0,035 & 1,637 & 0,409 $\pm$ 0,003 & 0,409\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Os números bateram muito bem. Juntando as 6 métricas, os 5 valores de $c$ e os 2 valores de $\rho$, temos 60 comparações; em 59 delas, o valor teórico caiu dentro do intervalo de confiança. A única exceção foi $P_{\text{espera}}$ com $c=10$ e $\rho=0{,}5$, onde deu $0{,}0355\pm0{,}0005$ contra $0{,}0361$ teórico. Isso é normal: com 95\% de confiança, esperamos cerca de 5\% de falhas por puro acaso, o que daria até 3 em 60.
+Os números bateram muito bem. Juntando as 6 métricas, os 5 valores de $c$ e os 2 valores de $\rho$, temos 60 comparações; em 58 delas, o valor teórico caiu dentro do intervalo de confiança, incluindo todas as 30 células mostradas na Tabela~\ref{tab:validacao}. As duas únicas oscilações fora da faixa ocorreram em $c=5$ e $\rho=0{,}5$, nas métricas omitidas $\rho$ ($0{,}4992\pm0{,}0008$ contra $0{,}5000$) e $\E[W]$ ($2{,}626\pm0{,}004$ contra $2{,}630$). Isso é normal: com 95\% de confiança, esperamos cerca de 5\% de falhas por puro acaso, o que daria até 3 em 60.
 
-Para $\E[N]$ e $\E[W]$, o erro relativo ficou sempre abaixo de 0,8\%, e abaixo de 0,12\% quando $\rho=0{,}5$. As métricas da fila ($\E[N_q]$ e $\E[W_q]$) chegaram a 2,2\% de erro relativo porque os valores absolutos são pequenos; com $c=10$ e $\rho=0{,}5$, $\E[W_q]$ teórico é de apenas 0,036~u.t., então qualquer diferença mínima pesa na porcentagem. A ocupação medida ficou sempre a menos de 0,2\% da teoria.
+Para $\E[N]$ e $\E[W]$, o erro relativo ficou sempre abaixo de 0,4\%, e abaixo de 0,2\% quando $\rho=0{,}5$. As métricas da fila ($\E[N_q]$ e $\E[W_q]$) chegaram a 2,4\% de erro relativo porque os valores absolutos são pequenos; com $c=10$ e $\rho=0{,}5$, $\E[W_q]$ teórico é de apenas 0,036~u.t., então qualquer diferença mínima pesa na porcentagem. A ocupação medida ficou sempre a menos de 0,2\% da teoria.
 
 A Lei de Little fechou em todas as rodadas, com erro máximo na casa de $10^{-8}$, ou seja, apenas arredondamento. Mas esse número não prova sozinho que a fila M/M/$c$ está certa, porque $\E[N]$ e $\E[W]$ saem das mesmas curvas de chegadas e saídas; o que valida o modelo de fato é a comparação com Erlang C na Tabela~\ref{tab:validacao}.
 
@@ -328,7 +328,7 @@ O segundo ponto responde: mais servidores diminuem bastante a espera relativa pa
   \label{fig:pespera}
 \end{figure}
 
-Também fica claro na Figura~\ref{fig:rho} que os intervalos de confiança alargam perto de $\rho=1$. Com $\rho=0{,}95$ e $c=1$, a margem de erro bateu 10\% da média, enquanto com $\rho\le0{,}5$ ficou abaixo de 0,5\%. Sistemas muito carregados não são só mais lentos: eles variam bem mais de uma rodada para outra.
+Também fica claro na Figura~\ref{fig:rho} que os intervalos de confiança alargam perto de $\rho=1$. Com $\rho=0{,}95$ e $c=2$, a margem de erro passou de 10\% da média, enquanto com $\rho\le0{,}5$ ficou abaixo de 0,8\%. Sistemas muito carregados não são só mais lentos: eles variam bem mais de uma rodada para outra.
 
 \subsection{E3 -- Economia de escala}
 
@@ -347,7 +347,7 @@ As três opções têm a mesma ocupação $\rho$. A Figura~\ref{fig:escala} comp
   \label{fig:escala}
 \end{figure}
 
-Usar filas separadas foi de longe a pior escolha. Com $\rho=0{,}8$, o tempo no sistema foi de 16,0~u.t., contra 5,6~u.t. na fila única: quase três vezes pior com os mesmos quatro servidores. Isso acontece porque um servidor pode ficar parado enquanto outra fila tem gente esperando. Na fila única isso não existe, motivo pelo qual bancos e aeroportos adotam fila compartilhada \citep{smith1981}.
+Usar filas separadas foi de longe a pior escolha. Com $\rho=0{,}8$, o tempo no sistema foi de 15,7~u.t. (16,0~u.t. na teoria), contra 5,6~u.t. na fila única: quase três vezes pior com os mesmos quatro servidores. Isso acontece porque um servidor pode ficar parado enquanto outra fila tem gente esperando. Na fila única isso não existe, motivo pelo qual bancos e aeroportos adotam fila compartilhada \citep{smith1981}.
 
 Entre a fila única M/M/4 e o M/M/1 rápido, a escolha depende da métrica. O servidor rápido sempre ganha no tempo total $\E[W]$, pois atende quatro vezes mais rápido (em $\rho=0{,}2$: 0,25~u.t. contra 0,80~u.t.). A fila única ganha no tempo de espera $\E[W_q]$: em $\rho=0{,}2$, a fila durou 0,002~u.t. contra 0,050~u.t. no servidor rápido, porque raramente os quatro servidores lotam juntos. Perto de $\rho=0{,}95$, os tempos totais quase empatam (19,0 e 20,7~u.t. na teoria), e na vida real pesa ainda o risco de depender de um único servidor sem redundância.
 
@@ -410,11 +410,11 @@ Como a simulação começa sempre vazia, as primeiras medições subestimam o es
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}
 $T$ & $\E[N]$ simulado & Erro & $\E[N]$ simulado & Erro\\
 \midrule
-100       & 1,728 $\pm$ 0,162 & $-$0,5\% & 6,740 $\pm$ 1,418 & $-$33,0\%\\
-1.000     & 1,738 $\pm$ 0,054 & 0,0\%    & 9,412 $\pm$ 1,290 & $-$6,4\%\\
-10.000    & 1,740 $\pm$ 0,015 & 0,2\%    & 9,589 $\pm$ 0,533 & $-$4,6\%\\
-100.000   & 1,736 $\pm$ 0,005 & $-$0,1\% & 10,153 $\pm$ 0,238 & 1,0\%\\
-1.000.000 & 1,737 $\pm$ 0,001 & 0,0\%    & 10,072 $\pm$ 0,061 & 0,2\%\\
+100       & 1,692 $\pm$ 0,183 & $-$2,6\% & 6,407 $\pm$ 1,587 & $-$36,3\%\\
+1.000     & 1,750 $\pm$ 0,052 & 0,7\%    & 8,689 $\pm$ 1,357 & $-$13,6\%\\
+10.000    & 1,731 $\pm$ 0,013 & $-$0,3\% & 9,581 $\pm$ 0,522 & $-$4,7\%\\
+100.000   & 1,740 $\pm$ 0,005 & 0,2\%    & 10,044 $\pm$ 0,247 & $-$0,1\%\\
+1.000.000 & 1,738 $\pm$ 0,002 & 0,1\%    & 10,076 $\pm$ 0,050 & 0,2\%\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -426,7 +426,7 @@ $T$ & $\E[N]$ simulado & Erro & $\E[N]$ simulado & Erro\\
   \label{fig:convergencia}
 \end{figure}
 
-Com $\rho=0{,}5$, até rodadas curtas de 100~u.t. acertam a média sem viés, só com mais ruído. Com $\rho=0{,}9$, rodadas de 100~u.t. deram 33\% abaixo do valor real, e o intervalo de confiança nem alcançou a teoria. Isso acontece por causa do período transitório: o sistema leva tempo para encher até o nível normal de uso, e o começo vazio puxa a média para baixo. Aumentar $T$ dilui esse efeito e reduz a margem do IC na proporção $1/\sqrt{T}$ \citep{law2015}.
+Com $\rho=0{,}5$, até rodadas curtas de 100~u.t. acertam a média sem viés, só com mais ruído. Com $\rho=0{,}9$, rodadas de 100~u.t. deram 36\% abaixo do valor real, e o intervalo de confiança nem alcançou a teoria. Isso acontece por causa do período transitório: o sistema leva tempo para encher até o nível normal de uso, e o começo vazio puxa a média para baixo. Aumentar $T$ dilui esse efeito e reduz a margem do IC na proporção $1/\sqrt{T}$ \citep{law2015}.
 
 \subsection{E6 -- Distribuição do número de clientes}
 
@@ -480,7 +480,7 @@ Vale apontar duas limitações do simulador atual:
 
 Neste trabalho, adaptamos o simulador M/M/1 da disciplina para o modelo M/M/$c$ com $c$ servidores parametrizados. Trocar a variável única de saída por um vetor dinâmico marcado com \texttt{INFINITY} deixou o código simples e permitiu testar até $c=1000$ servidores sem travar, enquanto o cálculo de ocupação por intervalo $\Delta t$ e o descarte de aquecimento corrigiram distorções de início e fim de rodada.
 
-Os testes mostraram que o simulador acerta a teoria: em 59 de 60 casos, o valor teórico ficou dentro do intervalo de confiança de 95\%, a distribuição de $N$ bateu com erro máximo de $0{,}00039$ e a Lei de Little fechou em todas as execuções. Vimos nos experimentos que a espera dispara perto de $\rho=1$, que uma fila única rende muito mais do que filas separadas e que remover o transiente em cada replicação e planejar o tamanho $m$ em duas fases com lote novo evitam intervalos enviesados ou estreitos demais.
+Os testes mostraram que o simulador acerta a teoria: em 58 de 60 casos, o valor teórico ficou dentro do intervalo de confiança de 95\%, a distribuição de $N$ bateu com erro máximo de $0{,}00039$ e a Lei de Little fechou em todas as execuções. Vimos nos experimentos que a espera dispara perto de $\rho=1$, que uma fila única rende muito mais do que filas separadas e que remover o transiente em cada replicação e planejar o tamanho $m$ em duas fases com lote novo evitam intervalos enviesados ou estreitos demais.
 
 Como próximos passos, podemos testar atendimentos não exponenciais (M/G/$c$), filas com limite de vagas (M/M/$c$/$K$), desistência por \emph{timeout} e um gerador aleatório mais forte que o \texttt{rand()}.
 
